@@ -18,6 +18,7 @@ of indicators. Once registered, algorithms can be used by setting the global opt
  * `at_least_n`: A result is missing if less than a given number of valid values are present.
  * `pct`: A result is missing if more than a given fraction of its values are missing.
  * `wmo`: A result is missing if 11 days are missing, or 5 consecutive values are missing in a month.
+ * `climdex`: A result is missing if 4 or more days are missing in a month, or 16 or more days are missing in a year.
 
 To define another missing value algorithm, subclass :py:class:`MissingBase` and decorate it with
 :py:func:`xclim.core.options.register_missing_method`. See subclassing guidelines in ``MissingBase``'s doc.
@@ -50,6 +51,7 @@ __all__ = [
     "at_least_n_valid",
     "expected_count",
     "missing_any",
+    "missing_climdex",
     "missing_from_context",
     "missing_pct",
     "missing_some_but_not_all",
@@ -325,6 +327,65 @@ class MissingAny(MissingBase):
         return valid.sum(dim="time") != count
 
 
+@register_missing_method("climdex")
+class MissingClimdex(MissingBase):
+    """
+    Mask periods as missing using the Climdex criteria for missing days and months.
+
+    The Climdex recommends that where monthly means are computed from daily values, it should be considered missing
+    if daily observations are missing for four (4) or more days.
+
+    For annual time frequencies, it is suggested that if 16 days or more are missing throughout an entire period,
+    said period is considered missing. Any months determined to be missing within a given period will also count
+    towards the missing status of that period (seasons, years).
+
+    Notes
+    -----
+    https://github.com/ARCCSS-extremes/climpact/blob/a8d283185907bfe6c24eda8be92ee7630e4d6a0e/www/user_guide/Climpact_user_guide.md#3-how-are-missing-data-handled-by-climpact-and-how-many-missing-values-can-my-data-have
+    """
+
+    def __init__(self, nm: int = 4, na: int = 16) -> None:
+        """
+        Create a MissingClimdex object.
+
+        Parameters
+        ----------
+        nm : int
+            Minimal number of missing elements for a month to be masked.
+            Default: 4.
+        na : int
+            Minimal number of missing elements for a year to be masked.
+            Default: 16.
+        """
+        super().__init__(nm=nm, na=na, subfreq="MS")
+
+    @staticmethod
+    def validate(**options: Any) -> bool:
+        nm = options.get("nm")
+        na = options.get("na")
+        return isinstance(nm, int) and isinstance(na, int) and nm < na < 31
+
+    def _validate_src_timestep(self, src_timestep: Freq | None) -> bool:
+        return src_timestep is not None and src_timestep == "D"
+
+    def is_missing(self, valid: xr.DataArray, count: xr.DataArray, freq: Freq | None) -> xr.DataArray:
+        validr_ms = valid.resample(time="MS")
+        # # Total number of missing or invalid days in months
+        missing_days_ms = (count - validr_ms.sum(dim="time")).fillna(count)
+        # Check if more than monthly threshold is missing
+        cond1 = missing_days_ms >= self.options["nm"]
+
+        cond2 = False
+        if freq is not None:
+            validr_ys = valid.resample(time=freq)
+            # Total number of missing or invalid days in years
+            missing_days_ys = (count - validr_ys.sum(dim="time")).fillna(count)
+            # Check if more than annual threshold is missing
+            cond1 = missing_days_ys >= self.options["na"]
+
+        return cond1 | cond2
+
+
 @register_missing_method("some_but_not_all")
 class MissingSomeButNotAll(MissingBase):
     """Mask periods as missing if some but not all of its elements is missing or invalid."""
@@ -407,11 +468,11 @@ class MissingWMO(MissingTwoSteps):
     The World Meteorological Organisation recommends that where monthly means are computed from daily values,
     it should be considered missing if either of these two criteria are met:
 
-      – observations are missing for 11 or more days during the month;
-      – observations are missing for a period of 5 or more consecutive days during the month.
+      - Observations are missing for 11 or more days during the month;
+      - Observations are missing for a period of five (5) or more consecutive days during the month.
 
-    Stricter criteria are sometimes used in practice, with a tolerance of 5 missing values or 3 consecutive missing
-    values.
+    Stricter criteria are sometimes used in practice, with a tolerance of five (5) missing values or three (3)
+    consecutive missing values.
 
     Notes
     -----
@@ -472,7 +533,7 @@ class MissingPct(MissingTwoSteps):
 
         Parameters
         ----------
-        tolerance: float
+        tolerance : float
             The maximum tolerated proportion of missing values,
             given as a number between 0 and 1. Default: 0.1.
         subfreq : Freq, optional
@@ -543,6 +604,18 @@ def missing_any(  # noqa: D103 # numpydoc ignore=GL08
     return MissingAny()(da, freq, src_timestep, **indexer)
 
 
+def missing_climdex(  # noqa: D103 # numpydoc ignore=GL08
+    da: xr.DataArray,
+    freq: Freq,
+    src_timestep: Freq | None = None,
+    na: int = 16,
+    nm: int = 4,
+    **indexer,
+) -> xr.DataArray:
+    """Return whether there are a specific number of missing days in the array by year and by month."""
+    return MissingClimdex(na=na, nm=nm)(da, freq, src_timestep, **indexer)
+
+
 def missing_some_but_not_all(  # noqa: D103 # numpydoc ignore=GL08
     da: xr.DataArray, freq: Freq, src_timestep: Freq | None = None, **indexer
 ) -> xr.DataArray:
@@ -558,6 +631,7 @@ def missing_wmo(  # noqa: D103 # numpydoc ignore=GL08
     nc: int = 5,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether an array satisfies the validity conditions for missing data according to WMO standards."""
     return MissingWMO(nm=nm, nc=nc)(da, freq, src_timestep, **indexer)
 
 
@@ -569,6 +643,7 @@ def missing_pct(  # noqa: D103 # numpydoc ignore=GL08
     subfreq: Freq | None = None,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether the array has no more a given percentage of missing values."""
     return MissingPct(tolerance=tolerance, subfreq=subfreq)(da, freq, src_timestep, **indexer)
 
 
@@ -580,6 +655,7 @@ def at_least_n_valid(  # noqa: D103 # numpydoc ignore=GL08
     subfreq: Freq | None = None,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether there are at least a given number of valid values in the array."""
     return AtLeastNValid(n=n, subfreq=subfreq)(da, freq, src_timestep, **indexer)
 
 
@@ -645,6 +721,7 @@ def _get_convenient_doc(cls):
 
 
 missing_any.__doc__ = _get_convenient_doc(MissingAny)
-missing_wmo.__doc__ = _get_convenient_doc(MissingWMO)
+missing_climdex.__doc__ = _get_convenient_doc(MissingClimdex)
 missing_pct.__doc__ = _get_convenient_doc(MissingPct)
+missing_wmo.__doc__ = _get_convenient_doc(MissingWMO)
 at_least_n_valid.__doc__ = _get_convenient_doc(AtLeastNValid)

@@ -196,6 +196,57 @@ class TestMissingWMO:
         np.testing.assert_array_equal(out, [True])
 
 
+class TestMissingClimdex:
+    def test_missing_days(self, tas_series):
+        a = np.arange(366.0)
+        a[0:3] = np.nan  # Number of missing values within acceptable limit in a month
+        a[40:43] = np.nan  # Number of missing values within acceptable limit in a month
+        a[80:83] = np.nan  # Number of missing values within acceptable limit in a month
+        a[120:123] = np.nan  # Number of missing values within acceptable limit in a month
+        a[150:153] = np.nan  # Number of missing values within acceptable limit in a month
+        a[180:183] = np.nan  # Number of missing values within acceptable limit in a month
+        # Collective number of missing values beyond acceptable limit for a year
+        ts = tas_series(a, start="2000-01-01")
+
+        out_ms = missing.missing_climdex(ts, freq="MS")
+        assert not np.any(out_ms)
+
+        out_ys = missing.missing_climdex(ts, freq="YS")
+        np.testing.assert_array_equal(out_ys, [True])
+
+    def test_missing_days_in_quarter(self, tas_series):
+        a = np.arange(366.0)
+        a[0:14] = np.nan  # Number of missing values beyond acceptable limit in a month
+        a[363:365] = np.nan  # Number of missing values within acceptable limit in a month
+        # Collective number of missing values beyond acceptable limit for Q1, within limit for Q4
+        # Collective number of missing values within acceptable limit for a year
+
+        ts = tas_series(a, start="2000-01-01")
+
+        out_ms = missing.missing_climdex(ts, freq="MS")
+        assert out_ms[0]
+        assert not out_ms[11]
+
+        out_q = missing.missing_climdex(ts, freq="QS-JAN")
+        np.testing.assert_array_equal(out_q, [True, False, False, False])
+
+        out_ys = missing.missing_climdex(ts, freq="YS")
+        np.testing.assert_array_equal(out_ys, [True])
+
+    def test_hourly(self, pr_hr_series):
+        pr = pr_hr_series(np.zeros(30))
+
+        with pytest.raises(ValueError):
+            missing.missing_climdex(pr, freq="MS")
+
+    def test_incomplete_year(self, tas_series):
+        # One complete month
+        a = np.arange(31)
+        ts = tas_series(a)
+        out = missing.missing_climdex(ts, freq="YS")
+        np.testing.assert_array_equal(out, [True])
+
+
 class TestMissingPct:
     def test_missing_days(self, tas_series):
         a = np.arange(360.0)
