@@ -199,13 +199,13 @@ class TestMissingWMO:
 class TestMissingClimdex:
     def test_missing_days(self, tas_series):
         a = np.arange(366.0)
-        a[0:3] = np.nan  # Number of missing values within acceptable limit in a month
-        a[40:43] = np.nan  # Number of missing values within acceptable limit in a month
-        a[80:83] = np.nan  # Number of missing values within acceptable limit in a month
-        a[120:123] = np.nan  # Number of missing values within acceptable limit in a month
-        a[150:153] = np.nan  # Number of missing values within acceptable limit in a month
-        a[180:183] = np.nan  # Number of missing values within acceptable limit in a month
-        # Collective number of missing values beyond acceptable limit for a year
+        a[0:3] = np.nan  # Number of missing values within acceptable limit in a month (Jan)
+        a[31:34] = np.nan  # Number of missing values within acceptable limit in a month (Feb)
+        a[60:63] = np.nan  # Number of missing values within acceptable limit in a month (Mar)
+        a[91:94] = np.nan  # Number of missing values within acceptable limit in a month (Apr)
+        a[121:124] = np.nan  # Number of missing values within acceptable limit in a month (May)
+        a[152:155] = np.nan  # Number of missing values within acceptable limit in a month (Jun)
+        # Collective number of missing values beyond acceptable limit for a year (18 > 16 days)
         ts = tas_series(a, start="2000-01-01")
 
         out_ms = missing.missing_climdex(ts, freq="MS")
