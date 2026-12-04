@@ -27,7 +27,7 @@ To define another missing value algorithm, subclass :py:class:`MissingBase` and 
 from __future__ import annotations
 
 import textwrap
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import xarray as xr
@@ -434,7 +434,7 @@ class MissingClimdex(MissingBase):
             Minimal number of missing elements for a year to be masked.
             Default: 16.
         """
-        super().__init__(nm=nm, na=na)
+        super().__init__(nm=nm, na=na, subfreq="MS")
 
     @staticmethod
     def validate(**options: Any) -> bool:
@@ -451,19 +451,56 @@ class MissingClimdex(MissingBase):
         # Total number of missing or invalid days
         missing_days = count - validr.sum(dim="time")
         # Check if more than monthly threshold is missing
-        miss = missing_days >= self.options["nm"]
-        if freq is None or freq in ["MS", "ME"]:
-            return miss
+        return missing_days >= self.options["nm"]
+
+    def __call__(
+        self,
+        da: xr.DataArray,
+        freq: Freq | None = None,
+        src_timestep: Freq | None = None,
+        **indexer,
+    ) -> xr.DataArray:
+        """
+        Compute the missing period mask according to the Climdex algorithm.
+
+        Parameters
+        ----------
+        da : xr.DataArray
+            Input data, must have a "time" coordinate.
+        freq : Freq, optional
+            Target resampling frequency. If None, a collapse of the temporal dimension is assumed.
+        src_timestep : Freq, optional
+            The expected source input frequency. If not given, it will be inferred from the input array.
+        **indexer : Indexer
+            Time attribute and values over which to subset the array.
+
+        Returns
+        -------
+        xr.DataArray
+            Boolean array at the resampled frequency,
+            True on the periods that should be considered missing or invalid.
+        """
+        # Compute at monthly level
+        miss_ms = super().__call__(da, freq="MS", src_timestep=src_timestep, **indexer)
+
+        # If requesting monthly or collapse, return directly
+        if freq is None or freq == "MS":
+            return miss_ms
+
+        # For coarser frequencies, aggregate with "Any" logic
+        miss = MissingAny()(miss_ms.where(~miss_ms), freq, src_timestep="MS", **indexer)
 
         # Check annual threshold if applicable
         if compare_offsets(freq, ">=", "YS"):
-            src_timestep = cast(Freq, xr.infer_freq(valid.time))
             if src_timestep is None:
-                raise ValueError(
-                    "The source timestep can't be inferred from the data, but it is required"
-                    " to compute the missing values mask."
-                )
-            count_ys = expected_count(valid.time, freq=freq, src_timestep=src_timestep)
+                src_timestep = xr.infer_freq(da.time)
+                if src_timestep is None:
+                    raise ValueError(
+                        "The source timestep can't be inferred from the data, but it is required"
+                        " to compute the missing values mask."
+                    )
+            count_ys = expected_count(da.time, freq=freq, src_timestep=src_timestep, **indexer)
+            valid = self.is_valid(da, **indexer)
             missing_ys = count_ys - valid.resample(time=freq).sum(dim="time")
             miss = miss | (missing_ys >= self.options["na"])
 
