@@ -446,12 +446,15 @@ class MissingClimdex(MissingBase):
         return src_timestep is not None and src_timestep == "D"
 
     def is_missing(self, valid: xr.DataArray, count: xr.DataArray, freq: Freq | None) -> xr.DataArray:
-        """Check monthly threshold."""
+        """Check monthly and/or yearly threshold."""
+        if freq is None:
+            raise NotImplementedError("'freq' must not be 'None'.")  # Guarding needed for type checker
         validr = valid.resample(time=freq)
-        # Total number of missing or invalid days
-        missing_days = count - validr.sum(dim="time")
-        # Check if more than monthly threshold is missing
-        return missing_days >= self.options["nm"]
+        # # Total number of missing or invalid days in period
+        missing_days = (count - validr.sum(dim="time")).fillna(count)
+        thresh = self.options["nm"] if compare_offsets(freq, "==", "MS") else self.options["na"]
+        # Check if more than threshold is missing
+        return missing_days >= thresh
 
     def __call__(
         self,
@@ -480,31 +483,24 @@ class MissingClimdex(MissingBase):
             Boolean array at the resampled frequency,
             True on the periods that should be considered missing or invalid.
         """
+        if freq is None or compare_offsets(freq, "<", "MS"):
+            raise ValueError("The 'climdex' method requires 'freq' above or equal to monthly frequencies ('MS'/'ME').")
+
         # Compute at monthly level
         miss_ms = super().__call__(da, freq="MS", src_timestep=src_timestep, **indexer)
 
         # If requesting monthly or collapse, return directly
-        if freq is None or freq == "MS":
+        if freq == "MS":
             return miss_ms
 
-        # For coarser frequencies, aggregate with "Any" logic
-        miss = MissingAny()(miss_ms.where(~miss_ms), freq, src_timestep="MS", **indexer)
+        # For coarser frequencies below annual, aggregate with "Any" logic
+        miss_freq = MissingAny()(miss_ms.where(~miss_ms), freq, src_timestep="MS", **indexer)
+        if freq < "YS":
+            return miss_freq
 
-        # Check annual threshold if applicable
-        if compare_offsets(freq, ">=", "YS"):
-            if src_timestep is None:
-                src_timestep = xr.infer_freq(da.time)
-                if src_timestep is None:
-                    raise ValueError(
-                        "The source timestep can't be inferred from the data, but it is required"
-                        " to compute the missing values mask."
-                    )
-            count_ys = expected_count(da.time, freq=freq, src_timestep=src_timestep, **indexer)
-            valid = self.is_valid(da, **indexer)
-            missing_ys = count_ys - valid.resample(time=freq).sum(dim="time")
-            miss = miss | (missing_ys >= self.options["na"])
-
-        return miss
+        # For annual frequencies and larger, recompute with annual threshold for missing days
+        miss_ys = super().__call__(da, freq="YS", src_timestep=src_timestep, **indexer)
+        return miss_freq | MissingAny()(miss_ys.where(~miss_ys), freq, src_timestep="YS", **indexer)
 
 
 @register_missing_method("wmo")
