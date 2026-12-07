@@ -175,6 +175,12 @@ class TestMissingWMO:
         assert out[1]
         assert out[2]
 
+    def test_no_freq(self, tasmin_series):
+        ts = tasmin_series(np.zeros(360))
+
+        miss = missing.missing_wmo(ts, freq=None)
+        np.testing.assert_array_equal(miss, False)
+
     def test_missing_days_in_quarter(self, tas_series):
         a = np.arange(350.0)
         a[5:16] = np.nan  # Number of missing values under acceptable limit in a month
@@ -259,7 +265,6 @@ class TestMissingClimdex:
         np.testing.assert_array_equal(out_4ys[0], True)
 
     def test_multiyear_invalidyear(self, tas_series):
-        # FIXME: If a year fails for containing too many missing values, aggregations using that year should also fail
         a = np.arange(1461.0)
         a[0:3] = np.nan  # Number of missing values within acceptable limit in a month (Jan)
         a[31:34] = np.nan  # Number of missing values within acceptable limit in a month (Feb)

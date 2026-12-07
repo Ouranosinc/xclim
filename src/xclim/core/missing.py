@@ -449,6 +449,7 @@ class MissingClimdex(MissingBase):
         """Check monthly and/or yearly threshold."""
         if freq is None:
             raise NotImplementedError("'freq' must not be 'None'.")  # Guarding needed for type checker
+
         validr = valid.resample(time=freq)
         # # Total number of missing or invalid days in period
         missing_days = (count - validr.sum(dim="time")).fillna(count)
@@ -483,19 +484,21 @@ class MissingClimdex(MissingBase):
             Boolean array at the resampled frequency,
             True on the periods that should be considered missing or invalid.
         """
-        if freq is None or compare_offsets(freq, "<", "MS"):
+        if freq is None:
+            raise NotImplementedError("'freq' must not be 'None'.")
+        if compare_offsets(freq, "<", "MS"):
             raise ValueError("The 'climdex' method requires 'freq' above or equal to monthly frequencies ('MS'/'ME').")
 
         # Compute at monthly level
         miss_ms = super().__call__(da, freq="MS", src_timestep=src_timestep, **indexer)
 
         # If requesting monthly or collapse, return directly
-        if freq == "MS":
+        if compare_offsets(freq, "==", "MS"):
             return miss_ms
 
         # For coarser frequencies below annual, aggregate with "Any" logic
         miss_freq = MissingAny()(miss_ms.where(~miss_ms), freq, src_timestep="MS", **indexer)
-        if freq < "YS":
+        if compare_offsets(freq, "<", "YS"):
             return miss_freq
 
         # For annual frequencies and larger, recompute with annual threshold for missing days
