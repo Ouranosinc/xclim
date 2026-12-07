@@ -197,7 +197,7 @@ def cfcheck(func: Callable) -> Callable:
     return _run_check
 
 
-def get_options():
+def get_options() -> dict:
     """
     Retrieve the currently set options.
 
