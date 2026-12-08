@@ -87,6 +87,12 @@ class TestPrecipAccumulation:
         assert np.isnan(out1.prcptot.values[0, 1, 0])
         assert np.isnan(out1.prcptot.values[0, -1, -1])
 
+    def test_indexing(self, open_dataset):
+        # test with 3d data
+        pr = open_dataset(self.nc_pr).pr
+        out1 = atmos.precip_accumulation(pr, freq="YS", month=[5, 6, 7])
+        np.testing.assert_allclose(out1.prcptot.values[0, 0, 0], 301.32, rtol=1e-7, atol=1e-4)
+
     def test_with_different_phases(self, open_dataset):
         # test with different phases
         pr = open_dataset(self.nc_pr).pr  # mm/s
@@ -143,6 +149,12 @@ class TestPrecipAverage:
         assert np.isnan(out1.prcpavg.values[0, 1, 0])
 
         assert np.isnan(out1.prcpavg.values[0, -1, -1])
+
+    def test_indexing(self, open_dataset):
+        # test with 3d data
+        pr = open_dataset(self.nc_pr).pr
+        out1 = atmos.precip_average(pr, freq="YS", month=[5, 6, 7])
+        np.testing.assert_allclose(out1.prcpavg.values[0, 0, 0], 3.2752, rtol=1e-7, atol=1e-4)
 
     def test_with_different_phases(self, open_dataset):
         # test with different phases
