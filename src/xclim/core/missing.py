@@ -464,7 +464,7 @@ class MissingWMO(MissingTwoSteps):
 
 @register_missing_method("pct")
 class MissingPct(MissingTwoSteps):
-    """Mask periods as missing when there are more than a given percentage of missing days."""
+    """Periods are valid if they contain less than a given percentage of missing days."""
 
     def __init__(self, tolerance: float = 0.1, subfreq: Freq | None = None):
         """
@@ -473,8 +473,8 @@ class MissingPct(MissingTwoSteps):
         Parameters
         ----------
         tolerance: float
-            The maximum tolerated proportion of missing values,
-            given as a number between 0 and 1. Default: 0.1.
+            The proportion of missing values at or above (>=) which the period is
+            marked as invalid, given as a number between 0 and 1. Default: 0.1.
         subfreq : Freq, optional
             If given, computes a mask at this frequency using this method and
             then resample at the target frequency using the "any" method on subgroups.
