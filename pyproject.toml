@@ -169,7 +169,7 @@ dev = [
 [tool]
 
 [tool.bumpversion]
-current_version = "1.0.2-beta.3"
+current_version = "1.0.2-beta.4"
 commit = true
 commit_args = "--no-verify --signoff"
 tag = false
