@@ -347,7 +347,7 @@ max_pr_intensity = HrPrecip(
     keywords=["IDF curves"],
 )
 
-precip_accumulation = Precip(
+precip_accumulation = PrecipWithIndexing(
     title="Total accumulated precipitation (solid and liquid)",
     identifier="prcptot",
     units="mm",
@@ -360,7 +360,7 @@ precip_accumulation = Precip(
     parameters={"tas": None, "phase": None, "thresh": None},
 )
 
-precip_average = Precip(
+precip_average = PrecipWithIndexing(
     title="Averaged precipitation (solid and liquid)",
     identifier="prcpavg",
     units="mm",
