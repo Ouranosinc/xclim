@@ -473,7 +473,7 @@ class MissingPct(MissingTwoSteps):
         Parameters
         ----------
         tolerance: float
-            The proportion of missing values at or above (>=) which the period is 
+            The proportion of missing values at or above (>=) which the period is
             marked as invalid, given as a number between 0 and 1. Default: 0.1.
         subfreq : Freq, optional
             If given, computes a mask at this frequency using this method and
