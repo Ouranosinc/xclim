@@ -9,6 +9,7 @@ Contributors to this version: Pascal Bourgault (:user:`aulemahal`).
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 * The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
+* New indicator ``canadian_hardiness_zones`` for calculating climate hardiness suitability index of regions according to Canadian categorization standards has been added. (:issue:`1290`, :pull:`2398`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
