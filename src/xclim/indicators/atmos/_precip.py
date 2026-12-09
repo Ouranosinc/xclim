@@ -275,7 +275,7 @@ maximum_consecutive_wet_days = Precip(
         "constrain": (">=", ">"),
         "freq": {"default": "YS"},
     },
-    _version_deprecated=("1.0", "wet_spell_max_length"),
+    version_deprecated=("1.0", "wet_spell_max_length"),
 )
 
 maximum_consecutive_dry_days = Precip(
@@ -298,7 +298,7 @@ maximum_consecutive_dry_days = Precip(
         "constrain": ("<", "<="),
         "freq": {"default": "YS"},
     },
-    _version_deprecated=("1.0", "dry_spell_max_length"),
+    version_deprecated=("1.0", "dry_spell_max_length"),
 )
 
 daily_pr_intensity = Precip(
@@ -347,7 +347,7 @@ max_pr_intensity = HrPrecip(
     keywords=["IDF curves"],
 )
 
-precip_accumulation = Precip(
+precip_accumulation = PrecipWithIndexing(
     title="Total accumulated precipitation (solid and liquid)",
     identifier="prcptot",
     units="mm",
@@ -360,7 +360,7 @@ precip_accumulation = Precip(
     parameters={"tas": None, "phase": None, "thresh": None},
 )
 
-precip_average = Precip(
+precip_average = PrecipWithIndexing(
     title="Averaged precipitation (solid and liquid)",
     identifier="prcpavg",
     units="mm",

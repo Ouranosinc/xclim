@@ -4,15 +4,59 @@ Changelog
 
 `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
 ------------------------------------------------------------
-Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Trevor James Smith (:user:`Zeitsperre`).
+Contributors to this version: Pascal Bourgault (:user:`aulemahal`).
 
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
 * New indicator ``canadian_hardiness_zones`` for calculating climate hardiness suitability index of regions according to Canadian categorization standards has been added. (:issue:`1290`, :pull:`2398`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
+* Deprecated argument ``copy`` of ``xclim.core.calendar.percentile_doy``. It now defaults to not copying in the percentile calculation if a copy was already done in the data preparation or to copy if the preparation yielded a read-only array (only possible with xarray > 2026.09). (:issue:`2390`, :pull:`2483`).
+* A handful of dependencies have been updated to better follow SciPy SPEC-0 recommendations (`ipython >=8.30.0`, `numpy >=2.2.0`, `scikit-learn >=1.5.0`). (:pull:`2481`).
+
+Bug fixes
+^^^^^^^^^
+* Fix computing indicators in threads other than the main one after incomplete thread-safe options implementation in :pull:`2477`. (:issue:`2484`, :pull:`2485`).
+* The ``bohren98`` approach in ``xclim.compute.converters.relative_humidity`` was mistakenly left out of its available ``methods`` type signature and docstring. This has been relisted. (:pull:`2478`).
+* Indexing arguments have been re-introduced to indicators ``precip_accumulation`` and ``precip_average``. (:issue:`2493`, :pull:`2494`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* ``xclim.core.utils.calc_perc`` ignores ``copy=False`` if the passed array is read-only. (:issue:`2390`, :pull:`2483`).
+* Documentation adjustments. (:pull:`2478`):
+    * Removed warning in README.rst concerning breaking changes in `xclim` v1.0.
+    * Corrected the ``Makefile`` and ``AGENTS.md`` files on the name of the development install recipe.
+    * Corrected a handful of LaTeX formulae in ``xclim.compute`` docstrings.
+    * Removed all abstracts from entries in ``references.bib`` (unused in the rendered documentation).
+* Removed several obsolete `numpy` and `xarray` workarounds within the code base. (:pull:`2478`).
+* CI-related configurations for running builds using `eigen3` and `sbck` have been removed. This functionality has fully migrated to `xsdba`. No installation recipes are affected. (:pull:`2478`).
+* Several `ty` and `pyright` type-checking issues have been addressed via more code guards and more accurate type-hinting. (:pull:`2478`).
+
+.. _changes_1.0.1:
+
+`v1.0.1 <https://github.com/Ouranosinc/xclim/tree/v1.0.1>`_ (2026-11-23)
+------------------------------------------------------------------------
+Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Trevor James Smith (:user:`Zeitsperre`), Mark L. Morrissey (:user:`klemmeri`), Éric Dupuis (:user:`coxipi`).
+
+New indicators and features
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* New ``version_deprecated`` attribute now indicates when Indicators are being deprecated. It optionally accepts a tuple with the version of `xclim` when the deprecation was announced along with the name of an alternative Indicator or 'None'. (:issue:`2471`, :pull:`2475`).
+
+Breaking changes
+^^^^^^^^^^^^^^^^
 * `numbagg` is now a required dependency, replacing `bottleneck` (now an optional "performance" dependency; `$ pip install xclim[performance]`). (:issue:`2459`, :pull:`2461`).
+* ``xclim.atmos.standardized_precipitation_index`` now defaults to the two-parameter gamma distribution. (:issue:`2456`, :pull:`2476`).
+
+Bug fixes
+^^^^^^^^^
+* ``potential_evapotranspiration`` with method "TW48" now computes the Thornthwaite heat index once, from the monthly normals of a reference period set by the new ``ref_start`` and ``ref_end`` arguments (default: the whole input), instead of recomputing it each year, which damped warming-driven PET trends. Monthly totals are also scaled by the number of days in the month. (:issue:`2463`, :pull:`2464`).
+* ``heat_index`` now follows the full NWS procedure (simple formula below 80 °F, low- and high-humidity adjustments) instead of applying the Rothfusz regression alone, which erred by up to about 5 °C between 20 °C and 27 °C. (:issue:`2463`, :pull:`2464`).
+* ``potential_evapotranspiration`` with method "FAO_PM98" now computes the slope of the saturation vapour pressure curve at the mean temperature (FAO-56 Eq. 13). (:issue:`2463`, :pull:`2464`).
+* Fixed links in indicator search page. (:issue:`2466`, :pull:`2467`).
+* Setting options with ``set_options`` is now thread-safe. New top-level function ``get_options`` to retrieve values. (:issue:`2470`, :pull:`2477`).
+* Re-added ``xclim.indicators.atmos.effective_growing_degree_days`` and ``xclim.indicators.land.melt_and_precip_max`` to their respective `__all__` configurations. These were mistakenly omitted during the migration effort to `xclim` v1.0. (:issue:`2469`, :pull:`2474`).
 
 Internal changes
 ^^^^^^^^^^^^^^^^
@@ -20,7 +64,9 @@ Internal changes
     * Clearer directives concerning AI involvement have been added to `AGENTS.md` and `PULL_REQUEST_TEMPLATE.md`.
     * The suggested invocation for running doctests has been simplified in `CONTRIBUTING.rst` and `Makefile`.
     * Corrections made to CI triggers and deployment environments.
-* Convenience CLI tool `$ xclim release_notes` now supports a ``-l/--last-release`` flag for truncating the changelog to entries found in the last stable release. (:pull:`2460`).
+* Convenience CLI tool ``$ xclim release_notes`` now supports a ``-l/--last-release`` flag for truncating the changelog to entries found in the last stable release. (:pull:`2460`).
+* Standardized indices are now tested against `numbagg` instead of `bottleneck`. (:pull:`2468`).
+* `xclim` now includes a `py.typed` file to signal to downstream code analysis tools that the library is fully type-checked. (:issue:`2472`, :pull:`2473`).
 
 .. _changes_1.0.0:
 

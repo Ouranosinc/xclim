@@ -2,11 +2,15 @@
 # Tests for `xclim.core.options`
 from __future__ import annotations
 
-import pytest
+import threading
+import time
+from multiprocessing.pool import ThreadPool
 
-from xclim import set_options
-from xclim.core.missing import MissingBase
-from xclim.core.options import OPTIONS, register_missing_method
+import pytest
+import xarray as xr
+
+from xclim import atmos, set_options
+from xclim.core.options import get_options
 
 
 @pytest.mark.parametrize(
@@ -28,15 +32,15 @@ from xclim.core.options import OPTIONS, register_missing_method
     ],
 )
 def test_set_options_valid(option, value):
-    old = OPTIONS[option]
+    old = get_options()[option]
     with set_options(**{option: value}):
         if option != "missing_options":
-            assert OPTIONS[option] == value
+            assert get_options()[option] == value
         else:
             for k, opts in value.items():
-                curr_opts = OPTIONS["missing_options"][k].copy()
+                curr_opts = get_options()["missing_options"][k].copy()
                 assert curr_opts == opts
-    assert OPTIONS[option] == old
+    assert get_options()[option] == old
 
 
 @pytest.mark.parametrize(
@@ -60,24 +64,44 @@ def test_set_options_valid(option, value):
     ],
 )
 def test_set_options_invalid(option, value):
-    old = OPTIONS[option]
+    old = get_options()[option]
     with pytest.raises(ValueError):
         set_options(**{option: value})
-    assert old == OPTIONS[option]
+    assert old == get_options()[option]
 
 
-def test_register_missing_method():
-    @register_missing_method("test")
-    class MissingTest(MissingBase):
-        def is_missing(self, null, count, freq):
-            return True
+def test_setting_options_threadsafe(random):
+    results = [None]
 
-        @staticmethod
-        def validate(a_param):
-            return a_param < 3
+    def set_check_missing():
+        set_options(check_missing="wmo")
+        time.sleep(2)
 
-    with pytest.raises(ValueError):
-        set_options(missing_options={"test": {"a_param": 5}})
+    def assert_option_unchanged():
+        time.sleep(0.5)
+        results[0] = get_options()["check_missing"] == "any"
 
-    with set_options(check_missing="test"):
-        assert OPTIONS["check_missing"] == "test"
+    t1 = threading.Thread(target=set_check_missing)
+    t2 = threading.Thread(target=assert_option_unchanged)
+
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    # pytest doesn't fail if a thread fails, must assert outside of it
+    assert results[0]
+
+    # Similar test, but with indicator computation and ThreadPool
+    # ThreadPool will re-raise an exception in the thread
+    # testing that changes to the main thread are not seen by children threads
+    pr = xr.DataArray(
+        random.gamma(0.8, 4, 730),
+        dims="time",
+        coords={"time": xr.date_range("2000-01-01", periods=730, freq="D")},
+        attrs={"units": "mm/d"},
+    )
+    with ThreadPool(processes=1) as pool:
+        # This set_options has no effect on the pool which was created from an earlier context
+        with set_options(as_dataset=False):
+            out = pool.apply(atmos.dry_spell_max_length, (pr,))
+        assert isinstance(out, xr.Dataset)

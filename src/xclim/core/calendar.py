@@ -11,7 +11,7 @@ import datetime as pydt
 import warnings
 from collections.abc import Sequence
 from importlib.util import find_spec
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import cftime
 import numpy as np
@@ -408,7 +408,7 @@ def percentile_doy(
     per: float | Sequence[float] = 10.0,
     alpha: float = 1.0 / 3.0,
     beta: float = 1.0 / 3.0,
-    copy: bool = True,
+    copy: bool | None = None,
 ) -> xr.DataArray:
     """
     Percentile value for each day of the year.
@@ -433,12 +433,7 @@ def percentile_doy(
     beta : float
         Plotting position parameter. Default: 1.0 / 3.0.
     copy : bool
-        If True (default) the input array will be deep-copied. It's a necessary step
-        to keep the data integrity, but it can be costly.
-        If False, no copy is made of the input array. It will be mutated and rendered
-        unusable, but performances may significantly improve.
-        Put this flag to False only if you understand the consequences.
-        Default: True.
+        Deprecated and ignored. Copying is only done if necessary.
 
     Returns
     -------
@@ -451,6 +446,13 @@ def percentile_doy(
     :cite:cts:`hyndman_sample_1996`
     """
     from .utils import calc_perc  # pylint: disable=import-outside-toplevel
+
+    if copy is not None:
+        warnings.warn(
+            "Argument copy of `percentile_doy` was deprecated in xclim v1.0.2, it will be removed in a future version."
+            " Array copy is now only done if necessary, automatically.",
+            FutureWarning,
+        )
 
     # Ensure arr sampling frequency is daily or coarser
     # but cowardly escape the non-inferrable case.
@@ -467,6 +469,7 @@ def percentile_doy(
         "time",
     )
     rr = rr.drop_vars("time").assign_coords(crd)
+    # unstack-stack will either copy the array or return a read-only view (xr > 2026.9)
     rrr = rr.unstack("time").stack(stack_dim=("year", "window"))
 
     if rrr.chunks is not None and len(rrr.chunks[rrr.get_axis_num("stack_dim")]) > 1 and arr.chunks is not None:
@@ -485,7 +488,7 @@ def percentile_doy(
         input_core_dims=[["stack_dim"]],
         output_core_dims=[["percentiles"]],
         keep_attrs=True,
-        kwargs={"percentiles": per_list, "alpha": alpha, "beta": beta, "copy": copy},
+        kwargs={"percentiles": per_list, "alpha": alpha, "beta": beta, "copy": False},
         dask="parallelized",
         output_dtypes=[rrr.dtype],
         dask_gufunc_kwargs={"output_sizes": {"percentiles": len(per_list)}},
@@ -844,8 +847,8 @@ def time_bnds(
     """
     if isinstance(time, xr.DataArray | xr.Dataset):
         time = time.indexes[time.name]
-    elif hasattr(time, "groupers"):
-        for grouper in time.groupers:  # ty: ignore[not-iterable]
+    elif isinstance(time, DataArrayResample | DatasetResample):
+        for grouper in time.groupers:
             if "time" in grouper.codes.dims:
                 datetime = grouper.unique_coord.data
                 freq = freq or getattr(grouper.grouper, "freq", None)
@@ -895,7 +898,7 @@ def time_bnds(
         is_on_offset = period.is_on_offset
         day = pd.Timedelta("1D")
 
-    def shift_time(t):  # numpydoc ignore=GL08
+    def shift_time(t: Any) -> Any:  # numpydoc ignore=GL08
         if not is_on_offset(t):
             if freq_is_start:
                 t = period.rollback(t)
@@ -905,7 +908,7 @@ def time_bnds(
 
     time_real = list(map(shift_time, time))
 
-    cls = time.__class__
+    cls: type[xr.CFTimeIndex | pd.DatetimeIndex] = time.__class__  # type: ignore[assignment]
     if freq_is_start:
         tbnds = [cls(time_real), cls([t + period for t in time_real])]
     else:
@@ -1807,7 +1810,7 @@ def unstack_periods(da: DataType, dim: str = "period") -> DataType:
                 .isel(time=slice(0, length))
                 .assign_coords(time=real_time.isel(time=slice(0, length)))
             )
-        return xr.concat(periods, "time")
+        return cast(DataType, xr.concat(periods, "time"))
 
     # Difficult and ambiguous case
     if (window / stride) % 2 != 1:
@@ -1835,7 +1838,7 @@ def unstack_periods(da: DataType, dim: str = "period") -> DataType:
             slc = slice(slices[mid].start, min(slices[mid].stop, length))
         periods.append(da.isel({dim: i}, drop=True).isel(time=slc).assign_coords(time=real_time.isel(time=slc)))
 
-    return xr.concat(periods, "time")
+    return cast(DataType, xr.concat(periods, "time"))
 
 
 def add_season_coord(ds: DataType, freq: Freq) -> DataType:
@@ -1845,11 +1848,11 @@ def add_season_coord(ds: DataType, freq: Freq) -> DataType:
     Parameters
     ----------
     ds : xr.Dataset or xr.DataArray
-      The xarray object with a "time" coordinate.
-      Only supports daily or coarser frequencies (excluding weekly).
-      The time axis must be complete and regular (`xr.infer_freq(ds.time)` doesn't fail).
+        The xarray object with a "time" coordinate.
+        Only supports daily or coarser frequencies (excluding weekly).
+        The time axis must be complete and regular (`xr.infer_freq(ds.time)` doesn't fail).
     freq : Freq
-      Resampling frequency. Must be between "MS" and "YS" and divide a year evenly.
+        Resampling frequency. Must be between "MS" and "YS" and divide a year evenly.
 
     Returns
     -------
@@ -1888,11 +1891,11 @@ def split_time_to_season_year(ds: DataType, freq: Freq) -> DataType:
     Parameters
     ----------
     ds : xr.Dataset or xr.DataArray
-      The xarray object with a "time" coordinate.
-      Only supports daily or coarser frequencies (excluding weekly).
-      The time axis must be complete and regular (`xr.infer_freq(ds.time)` doesn't fail).
+        The xarray object with a "time" coordinate.
+        Only supports daily or coarser frequencies (excluding weekly).
+        The time axis must be complete and regular (`xr.infer_freq(ds.time)` doesn't fail).
     freq : Freq
-      Resampling frequency. Must be between "MS" and "YS" and divide a year evenly.
+        Resampling frequency. Must be between "MS" and "YS" and divide a year evenly.
 
     Returns
     -------

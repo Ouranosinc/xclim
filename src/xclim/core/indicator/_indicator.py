@@ -49,7 +49,7 @@ from xclim.core.options import (
     METADATA_LOCALES,
     MISSING_METHODS,
     MISSING_OPTIONS,
-    OPTIONS,
+    get_options,
     set_options,
 )
 from xclim.core.units import check_units, convert_units_to, declare_units, units
@@ -477,10 +477,13 @@ class IndexWrapper:  # numpydoc ignore=PR01
             description = ""
             choices = _empty
             if name in doc_params:
-                description = doc_params[name].description.replace("\n", " ").replace('"', "'")
-
+                doc_param = doc_params[name]
+                if doc_param.description is not None:
+                    description = doc_param.description.replace("\n", " ").replace('"', "'")
                 choices_raw = None
-                docannot = doc_params[name].type_name.strip()
+                docannot = ""
+                if doc_param.type_name is not None:
+                    docannot = doc_param.type_name.strip()
                 # To string to cover both cases where it is a Literal type or a string already
                 sigannot = str(sigparam.annotation)
                 if "dim: indexer" not in docannot and (match := re.match(r"(\{.*\})", docannot)):
@@ -490,7 +493,7 @@ class IndexWrapper:  # numpydoc ignore=PR01
                 if choices_raw:
                     try:
                         choices = literal_eval(choices_raw)
-                        if doc_params[name].is_optional or default is None:
+                        if doc_param.is_optional or default is None:
                             choices.add(None)
                     except ValueError:
                         # If the literal_eval fails, we just ignore the choices.
@@ -516,7 +519,7 @@ class IndexWrapper:  # numpydoc ignore=PR01
         outputs = []
         for r in doc.many_returns:
             dimensionality = None
-            if ", " in r.type_name:
+            if r.type_name and ", " in r.type_name:
                 _, dimensionality = r.type_name.split(", ")
             outputs.append(Output(var_name=r.return_name, dimensionality=dimensionality, long_name=r.description or ""))
 
@@ -524,9 +527,11 @@ class IndexWrapper:  # numpydoc ignore=PR01
         references = ""
         for section in doc.meta:
             if section.args == ["notes"]:
-                notes = section.description.replace('"', "'")
+                if section.description is not None:
+                    notes = section.description.replace('"', "'")
             elif section.args == ["references"]:
-                references = section.description.replace('"', "'")
+                if section.description is not None:
+                    references = section.description.replace('"', "'")
 
         new = type(
             cls.__name__,
@@ -1076,7 +1081,7 @@ class IndicatorBase(IndexWrapper):
             return outs[0]
 
         # Return a NamedTuple for multiple outputs but not as dataset
-        name = (self.identifier or ".UnnamedIndicator").split(".")[-1]
+        name = (self.identifier or ".UnnamedIndicator").split(".", maxsplit=1)[-1]
         NamedOuts = namedtuple(  # type: ignore[misc]
             name,
             [str(o.name) for o in outs],
@@ -1098,7 +1103,7 @@ class IndicatorBase(IndexWrapper):
             if getattr(cl, "identifier", None) is not None:
                 parents.append(cl.identifier)
             if hasattr(cl, "get_parent_ids"):
-                parents.extend(cl.get_parent_ids())
+                parents.extend(cl.get_parent_ids())  # ty: ignore[not-callable]
         return parents
 
 
@@ -1153,7 +1158,7 @@ class _DatasetIO(IndicatorBase):
         return das, params, meta
 
     def _finalize(self, outs, das, params, meta):
-        if OPTIONS[AS_DATASET]:
+        if get_options()[AS_DATASET]:
             out = xr.Dataset({o.name: o for o in outs})
             if xr.get_options()["keep_attrs"] is not False:
                 out.attrs.update(meta.get("dsattrs", {}))
@@ -1211,7 +1216,7 @@ class _MetadataFormatter(_DataTreeIterator):
                 formatted["cell_methods"] = f"{parent_attrs['cell_methods']} {formatted['cell_methods']}"
             out.attrs.update(formatted)
 
-            if "{" in outmeta.var_name:
+            if "{" in str(outmeta.var_name):
                 out.name = default_formatter.format(outmeta.var_name, **fmtargs).replace(" ", "")
 
             # Add an history-like attribute summarizing computation
@@ -1359,7 +1364,7 @@ class _LocaleMetadataFormatter(_MetadataFormatter):
 
     def _format_attrs(self, attrs, fmtargs, meta=None, var_name=None, formatter=default_formatter):
         out = super()._format_attrs(attrs, fmtargs, meta, formatter)
-        for loc in OPTIONS[METADATA_LOCALES]:
+        for loc in get_options()[METADATA_LOCALES]:
             out.update(
                 super()._format_attrs(
                     xloc.get_local_attrs(
@@ -1405,16 +1410,22 @@ class _LocaleMetadataFormatter(_MetadataFormatter):
 class _DeprecationWarner(_LocaleMetadataFormatter):
     """Adds possibility to warn about a deprecated indicator."""
 
-    _version_deprecated = ""
+    version_deprecated: tuple[str, str] | None = None
+    """
+    If set, this indicator is deprecated and an alternative should be used.
+
+    This is a two-string tuple giving the first version of xclim in which this indicator was deprecated
+    as well as the name of a suggested alternative indicator, if any.
+    """
 
     def __call__(self, *args, **kwargs):
-        if self._version_deprecated:
-            alternative = ""
-            if isinstance(self._version_deprecated, tuple):
-                vv, other = self._version_deprecated
+        if self.version_deprecated:
+            vv, other = self.version_deprecated
+            if other:
                 alternative = f"Please use {other} instead. "
             else:
-                vv = self._version_deprecated
+                alternative = ""
+
             warnings.warn(
                 f"`{self.title}` is deprecated as of `xclim` v{vv} and will be removed in a future release. "
                 f"{alternative} See the `xclim` release notes for more information: "
@@ -1423,6 +1434,30 @@ class _DeprecationWarner(_LocaleMetadataFormatter):
                 stacklevel=3,
             )
         return super().__call__(*args, **kwargs)
+
+    def json(self, args: dict | None = None) -> dict:
+        """
+        Return a serializable dictionary representation of the indicator.
+
+        Parameters
+        ----------
+        args : dict, optional
+            Arguments as passed to the call method of the indicator.
+            If not given, the default arguments will be used when formatting the attributes.
+
+        Returns
+        -------
+        dict
+            A dictionary representation of the indicator.
+
+        Notes
+        -----
+        This is meant to be used by a third-party library wanting to wrap this indicator into another interface.
+        """
+        out = super().json(args)
+        if self.version_deprecated:
+            out["version_deprecated"] = list(self.version_deprecated)
+        return out
 
 
 class _InputChecker(_DeprecationWarner):
@@ -1843,13 +1878,13 @@ class CheckMissingIndicator(Indicator):  # numpydoc ignore=PR01,PR02 # pylint: d
 
     def _gen_xclim_description(self, das, params, meta):
         if self.missing == "from_context":
-            missing = OPTIONS[CHECK_MISSING]
+            missing = get_options()[CHECK_MISSING]
         else:
             missing = self.missing
         opt_str = f" with options check_missing={missing}"
 
         if missing != "skip":
-            mopts = self.missing_options or OPTIONS[MISSING_OPTIONS].get(missing).copy()
+            mopts = self.missing_options or get_options()[MISSING_OPTIONS].get(missing).copy()
             if mopts.get("subfreq", "absent") is None:
                 mopts.pop("subfreq")  # impertinent default
             if mopts:
@@ -1866,11 +1901,11 @@ class CheckMissingIndicator(Indicator):  # numpydoc ignore=PR01,PR02 # pylint: d
         outs, meta = super()._postprocess(outs, das, params, meta)
 
         freq = self._get_missing_freq(params)
-        method = self.missing if self.missing != "from_context" else OPTIONS[CHECK_MISSING]
+        method = self.missing if self.missing != "from_context" else get_options()[CHECK_MISSING]
         if method != "skip" and freq is not False:
             # Mask results that do not meet criteria defined by the `missing` method.
             # This means all outputs must have the same dimensions as the broadcasted inputs (excluding time)
-            options = self.missing_options or OPTIONS[MISSING_OPTIONS].get(method, {})
+            options = self.missing_options or get_options()[MISSING_OPTIONS][method]
             misser = MISSING_METHODS[method](**options)
 
             # We flag periods according to the missing method. skip variables without a time coordinate.
