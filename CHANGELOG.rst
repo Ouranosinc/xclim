@@ -9,6 +9,7 @@ Contributors to this version: Pascal Bourgault (:user:`aulemahal`).
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 * The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
+* Added new ``climdex`` option for ``check_missing`` methods. This method marks months missing four (4) or more days as well as years that are missing 16 or more days as invalid. (:pull:`2487`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^

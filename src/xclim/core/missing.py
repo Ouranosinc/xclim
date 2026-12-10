@@ -18,6 +18,7 @@ of indicators. Once registered, algorithms can be used by setting the global opt
  * `at_least_n`: A result is missing if less than a given number of valid values are present.
  * `pct`: A result is missing if more than a given fraction of its values are missing.
  * `wmo`: A result is missing if 11 days are missing, or 5 consecutive values are missing in a month.
+ * `climdex`: A result is missing if 4 or more days are missing in a month, or 16 or more days are missing in a year.
 
 To define another missing value algorithm, subclass :py:class:`MissingBase` and decorate it with
 :py:func:`xclim.core.options.register_missing_method`. See subclassing guidelines in ``MissingBase``'s doc.
@@ -26,7 +27,7 @@ To define another missing value algorithm, subclass :py:class:`MissingBase` and 
 from __future__ import annotations
 
 import textwrap
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import xarray as xr
@@ -50,6 +51,7 @@ __all__ = [
     "at_least_n_valid",
     "expected_count",
     "missing_any",
+    "missing_climdex",
     "missing_from_context",
     "missing_pct",
     "missing_some_but_not_all",
@@ -79,7 +81,7 @@ def expected_count(
 
     Parameters
     ----------
-    time : xr.DataArray, optional
+    time : xr.DataArray
         Input time coordinate from which the final resample time coordinate is guessed.
     freq : Freq, optional.
         Resampling frequency. If not given or None, the count for the full time range is returned.
@@ -97,14 +99,16 @@ def expected_count(
         Integer array at the resampling frequency with the number of expected elements in each period.
     """
     if src_timestep is None:
-        src_timestep = xr.infer_freq(time)
-        if src_timestep is None:
+        _src_timestep = cast(Freq, xr.infer_freq(time))
+        if _src_timestep is None:
             raise ValueError("A src_timestep must be passed when it can't be inferred from the data.")
+    else:
+        _src_timestep = src_timestep
 
-    if freq is not None and not is_offset_divisor(src_timestep, freq):
+    if freq is not None and not is_offset_divisor(_src_timestep, freq):
         raise NotImplementedError(
             "Missing checks not implemented for timeseries resampled to a frequency that is not "
-            f"aligned with the source timestep. {src_timestep} is not a divisor of {freq}."
+            f"aligned with the source timestep. {_src_timestep} is not a divisor of {freq}."
         )
 
     # Ensure a DataArray constructed like we expect
@@ -127,13 +131,13 @@ def expected_count(
         end_time = i[-1:]
 
     # don't forget : W is converted to 7D
-    mult, base, _, _ = parse_offset(src_timestep)
+    mult, base, _, _ = parse_offset(_src_timestep)
     if indexer or base in "YAQM":
         # Create a full synthetic time series and compare the number of days with the original series.
         t = xr.date_range(
             start_time[0],
             end_time[-1],
-            freq=src_timestep,
+            freq=_src_timestep,
             calendar=time.dt.calendar,
             use_cftime=(start_time.dtype == "O"),
         )
@@ -283,19 +287,21 @@ class MissingBase:
             True on the periods that should be considered missing or invalid.
         """
         if src_timestep is None:
-            src_timestep = xr.infer_freq(da.time)
-            if src_timestep is None:
+            _src_timestep = cast(Freq, xr.infer_freq(da.time))
+            if _src_timestep is None:
                 raise ValueError(
                     "The source timestep can't be inferred from the data, but it is required"
                     " to compute the missing values mask."
                 )
+        else:
+            _src_timestep = src_timestep
 
-        if not self._validate_src_timestep(src_timestep):
+        if not self._validate_src_timestep(_src_timestep):
             raise ValueError(
-                f"Input source timestep {src_timestep} is invalid for missing method {self.__class__.__name__}."
+                f"Input source timestep {_src_timestep} is invalid for missing method {self.__class__.__name__}."
             )
 
-        count = expected_count(da.time, freq=freq, src_timestep=src_timestep, **indexer)
+        count = expected_count(da.time, freq=freq, src_timestep=_src_timestep, **indexer)
         valid = self.is_valid(da, **indexer)
         return self.is_missing(valid, count, freq)
 
@@ -390,13 +396,118 @@ class MissingTwoSteps(MissingBase):
         subfreq = self.options["subfreq"] or freq
         if subfreq is not None and freq is not None and compare_offsets(freq, "<", subfreq):
             raise ValueError(
-                "The target resampling frequency cannot be finer than the first-step "
-                f"frequency. Got : {subfreq} > {freq}."
+                "The target resampling frequency cannot be finer than the first-step frequency. "
+                f"Got: {subfreq} > {freq}."
             )
         miss = super().__call__(da, freq=subfreq, src_timestep=src_timestep, **indexer)
         if subfreq != freq:
             miss = MissingAny()(miss.where(~miss), freq, src_timestep=subfreq, **indexer)
         return miss
+
+
+@register_missing_method("climdex")
+class MissingClimdex(MissingBase):
+    """
+    Mask periods as missing using the Climdex criteria for missing days and months.
+
+    The Climdex approach recommends that for monthly time frequencies:
+
+        - Observations are considered missing for instances where 4 or more days are invalid during the monthly period.
+
+    For annual time frequencies:
+
+        - Observations are considered missing for instances where 16 or more days are invalid during the annual period.
+
+    Any months determined to be missing within a given period will also count towards the missing status of that period.
+
+    Notes
+    -----
+    https://github.com/ARCCSS-extremes/climpact/blob/a8d283185907bfe6c24eda8be92ee7630e4d6a0e/www/user_guide/Climpact_user_guide.md#3-how-are-missing-data-handled-by-climpact-and-how-many-missing-values-can-my-data-have
+    """
+
+    def __init__(self, nm: int = 4, na: int = 16) -> None:
+        """
+        Create a MissingClimdex object.
+
+        Parameters
+        ----------
+        nm : int
+            Minimal number of missing elements for a month to be masked.
+            Default: 4.
+        na : int
+            Minimal number of missing elements for a year to be masked.
+            Default: 16.
+        """
+        super().__init__(nm=nm, na=na, subfreq="MS")
+
+    @staticmethod
+    def validate(**options: Any) -> bool:
+        nm = options.get("nm")
+        na = options.get("na")
+        return isinstance(nm, int) and isinstance(na, int) and nm < na < 31
+
+    def _validate_src_timestep(self, src_timestep: Freq | None) -> bool:
+        return src_timestep is not None and src_timestep == "D"
+
+    def is_missing(self, valid: xr.DataArray, count: xr.DataArray, freq: Freq | None) -> xr.DataArray:
+        """Check monthly and/or yearly threshold."""
+        if freq is None:
+            raise NotImplementedError("'freq' must not be 'None'.")  # Guarding needed for type checker
+
+        validr = valid.resample(time=freq)
+        # # Total number of missing or invalid days in period
+        missing_days = (count - validr.sum(dim="time")).fillna(count)
+        thresh = self.options["nm"] if compare_offsets(freq, "==", "MS") else self.options["na"]
+        # Check if more than threshold is missing
+        return missing_days >= thresh
+
+    def __call__(
+        self,
+        da: xr.DataArray,
+        freq: Freq | None = None,
+        src_timestep: Freq | None = None,
+        **indexer,
+    ) -> xr.DataArray:
+        """
+        Compute the missing period mask according to the Climdex algorithm.
+
+        Parameters
+        ----------
+        da : xr.DataArray
+            Input data, must have a "time" coordinate.
+        freq : Freq, optional
+            Target resampling frequency. If None, a collapse of the temporal dimension is assumed.
+        src_timestep : Freq, optional
+            The expected source input frequency. If not given, it will be inferred from the input array.
+        **indexer : Indexer
+            Time attribute and values over which to subset the array.
+
+        Returns
+        -------
+        xr.DataArray
+            Boolean array at the resampled frequency,
+            True on the periods that should be considered missing or invalid.
+        """
+        if freq is None:
+            raise NotImplementedError("'freq' must not be 'None'.")
+        if compare_offsets(freq, "<", "MS"):
+            raise ValueError("The 'climdex' method requires 'freq' above or equal to monthly frequencies ('MS'/'ME').")
+
+        # Compute at monthly level
+        miss_ms = super().__call__(da, freq="MS", src_timestep=src_timestep, **indexer)
+
+        # If requesting monthly or collapse, return directly
+        if compare_offsets(freq, "==", "MS"):
+            return miss_ms
+
+        # For coarser frequencies below annual, aggregate with "Any" logic
+        miss_freq = MissingAny()(miss_ms.where(~miss_ms), freq, src_timestep="MS", **indexer)
+        if compare_offsets(freq, "<", "YS"):
+            return miss_freq
+
+        # For annual frequencies and larger, recompute with annual threshold for missing days
+        miss_ys = super().__call__(da, freq="YS", src_timestep=src_timestep, **indexer)
+        return miss_freq | MissingAny()(miss_ys.where(~miss_ys), freq, src_timestep="YS", **indexer)
 
 
 @register_missing_method("wmo")
@@ -407,11 +518,11 @@ class MissingWMO(MissingTwoSteps):
     The World Meteorological Organisation recommends that where monthly means are computed from daily values,
     it should be considered missing if either of these two criteria are met:
 
-      – observations are missing for 11 or more days during the month;
-      – observations are missing for a period of 5 or more consecutive days during the month.
+        - Observations are missing for 11 or more days during the month;
+        - Observations are missing for a period of five (5) or more consecutive days during the month.
 
-    Stricter criteria are sometimes used in practice, with a tolerance of 5 missing values or 3 consecutive missing
-    values.
+    Stricter criteria are sometimes used in practice, with a tolerance of five (5) missing values or three (3)
+    consecutive missing values.
 
     Notes
     -----
@@ -444,6 +555,9 @@ class MissingWMO(MissingTwoSteps):
         return src_timestep is not None and src_timestep == "D"
 
     def is_missing(self, valid: xr.DataArray, count: xr.DataArray, freq: Freq | None) -> xr.DataArray:
+        if freq is None:
+            raise NotImplementedError("'freq' must not be 'None'.")  # Guarding needed for type checker
+
         from xclim.compute import run_length as rl  # pylint: disable=import-outside-toplevel
         from xclim.compute.helpers import resample_map  # pylint: disable=import-outside-toplevel
 
@@ -472,7 +586,7 @@ class MissingPct(MissingTwoSteps):
 
         Parameters
         ----------
-        tolerance: float
+        tolerance : float
             The proportion of missing values at or above (>=) which the period is
             marked as invalid, given as a number between 0 and 1. Default: 0.1.
         subfreq : Freq, optional
@@ -509,7 +623,7 @@ class AtLeastNValid(MissingTwoSteps):
 
         Parameters
         ----------
-        n: float
+        n : float
             The minimum number of valid values needed. Default: 20.
         subfreq : Freq, optional
             If given, computes a mask at this frequency using this method and
@@ -525,6 +639,7 @@ class AtLeastNValid(MissingTwoSteps):
     def is_missing(self, valid: xr.DataArray, count: xr.DataArray, freq: Freq | None) -> xr.DataArray:
         if freq is not None:
             valid = valid.resample(time=freq)  # type:ignore[assignment]
+
         nvalid = valid.sum(dim="time")
         return nvalid < self.options["n"]
 
@@ -543,6 +658,18 @@ def missing_any(  # noqa: D103 # numpydoc ignore=GL08
     return MissingAny()(da, freq, src_timestep, **indexer)
 
 
+def missing_climdex(  # noqa: D103 # numpydoc ignore=GL08
+    da: xr.DataArray,
+    freq: Freq,
+    src_timestep: Freq | None = None,
+    nm: int = 4,
+    na: int = 16,
+    **indexer,
+) -> xr.DataArray:
+    """Return whether there are a specific number of missing days in the array by year and by month."""
+    return MissingClimdex(nm=nm, na=na)(da, freq, src_timestep, **indexer)
+
+
 def missing_some_but_not_all(  # noqa: D103 # numpydoc ignore=GL08
     da: xr.DataArray, freq: Freq, src_timestep: Freq | None = None, **indexer
 ) -> xr.DataArray:
@@ -558,6 +685,7 @@ def missing_wmo(  # noqa: D103 # numpydoc ignore=GL08
     nc: int = 5,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether an array satisfies the validity conditions for missing data according to WMO standards."""
     return MissingWMO(nm=nm, nc=nc)(da, freq, src_timestep, **indexer)
 
 
@@ -569,6 +697,7 @@ def missing_pct(  # noqa: D103 # numpydoc ignore=GL08
     subfreq: Freq | None = None,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether the array has no more a given percentage of missing values."""
     return MissingPct(tolerance=tolerance, subfreq=subfreq)(da, freq, src_timestep, **indexer)
 
 
@@ -580,6 +709,7 @@ def at_least_n_valid(  # noqa: D103 # numpydoc ignore=GL08
     subfreq: Freq | None = None,
     **indexer,
 ) -> xr.DataArray:
+    """Return whether there are at least a given number of valid values in the array."""
     return AtLeastNValid(n=n, subfreq=subfreq)(da, freq, src_timestep, **indexer)
 
 
@@ -645,6 +775,7 @@ def _get_convenient_doc(cls):
 
 
 missing_any.__doc__ = _get_convenient_doc(MissingAny)
-missing_wmo.__doc__ = _get_convenient_doc(MissingWMO)
+missing_climdex.__doc__ = _get_convenient_doc(MissingClimdex)
 missing_pct.__doc__ = _get_convenient_doc(MissingPct)
+missing_wmo.__doc__ = _get_convenient_doc(MissingWMO)
 at_least_n_valid.__doc__ = _get_convenient_doc(AtLeastNValid)
