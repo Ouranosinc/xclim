@@ -438,7 +438,7 @@ class MissingClimdex(MissingBase):
             Minimal number of missing elements for a year to be masked.
             Default: 16.
         """
-        super().__init__(nm=nm, na=na, subfreq="MS")
+        super().__init__(nm=nm, na=na)
 
     @staticmethod
     def validate(**options: Any) -> bool:
