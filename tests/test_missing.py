@@ -222,11 +222,10 @@ class TestMissingClimdex:
 
     def test_missing_days_in_quarter(self, tas_series):
         a = np.arange(366.0)
-        a[0:14] = np.nan  # Number of missing values beyond acceptable limit in a month
-        a[363:365] = np.nan  # Number of missing values within acceptable limit in a month
+        a[0:5] = np.nan  # Number of missing values beyond acceptable limit in a month (4 days)
+        a[362:365] = np.nan  # Number of missing values within acceptable limit in a month (3 days)
         # Collective number of missing values beyond acceptable limit for Q1, within limit for Q4
         # Collective number of missing values within acceptable limit for a year
-
         ts = tas_series(a, start="2000-01-01")
 
         out_ms = missing.missing_climdex(ts, freq="MS")
@@ -255,7 +254,6 @@ class TestMissingClimdex:
     def test_multiyear_invalidmonth(self, tas_series):
         a = np.arange(1461.0)
         a[0:4] = np.nan  # Number of missing values beyond acceptable limit in a month (Jan)
-
         ts = tas_series(a, start="2000-01-01")
 
         out_ys = missing.missing_climdex(ts, freq="YS")
