@@ -57,7 +57,8 @@ dependencies = [
 [project.optional-dependencies]
 performance = [
   "bottleneck >=1.4",
-  "flox >=0.9"
+  "flox >=0.9",
+  "pyarrow >=15.0"
 ]
 plot = [
   "matplotlib >=3.9.0"
