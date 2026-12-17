@@ -41,14 +41,12 @@ dependencies = [
   "click >=8.1",
   "dask[array] >=2024.8.1",
   "docstring_parser",
-  "filelock >=4.2.1",
   "numba >=0.60.0",
   "numbagg >=0.8", # numbagg required for ffill/bfill in xarray
   "numpy >=2.2.0",
   "packaging >=24.0",
   "pandas >=2.2.0",
   "pint >=0.24.4",
-  "pyarrow >=15.0", # Strongly encouraged for pandas v2.2.0+
   "pyyaml >=6.0.1",
   "scikit-learn >=1.5.0",
   "scipy >=1.11.0",
@@ -114,6 +112,7 @@ notebooks = [
 test = [
   # Base testing support
   "coverage[toml] >=7.5.0",
+  "filelock >=4.3.0",
   "nbval >=0.11.0",
   "pooch >=1.8.0",
   "pytest >=9.2.0",
@@ -247,7 +246,7 @@ optional_dependencies_dev_groups = ["types"]
 [tool.deptry.per_rule_ignores]
 DEP001 = ["pymannkendall"]
 DEP002 = ["bottleneck", "lmoments3", "numbagg", "pyarrow"]
-DEP004 = ["pip", "pooch", "pytest", "pytest_socket"]
+DEP004 = ["filelock", "pip", "pooch", "pytest", "pytest_socket"]
 
 [tool.flit.sdist]
 include = [
