@@ -43,6 +43,7 @@ from xclim.core.formatting import (
     get_percentile_metadata,
     update_history,
 )
+from xclim.core.indicator._pickle import _IndicatorMeta
 from xclim.core.options import (
     AS_DATASET,
     CHECK_MISSING,
@@ -392,7 +393,7 @@ class Output:  # numpydoc ignore=PR01
         return f"{name}xarray.DataArray{dim}\n  {sname}{self.attrs.get('long_name', '')}{add}"
 
 
-class IndexWrapper:  # numpydoc ignore=PR01
+class IndexWrapper(metaclass=_IndicatorMeta):  # numpydoc ignore=PR01
     """
     Template object wrapping an index-like compute function by parsing its signature, docstring and declared units.
 
@@ -533,7 +534,7 @@ class IndexWrapper:  # numpydoc ignore=PR01
                 if section.description is not None:
                     references = section.description.replace('"', "'")
 
-        new = type(
+        new: type[IndexWrapper] = type(cls)(
             cls.__name__,
             (cls,),
             {
@@ -750,7 +751,7 @@ class IndicatorBase(IndexWrapper):
         kwds["keywords"] = tuple((*cls.keywords, *kwds.get("keywords", [])))
 
         # Create new class object
-        new = type((identifier or "UnnamedIndicator").upper(), (cls,), kwds)
+        new = type(cls)((identifier or "UnnamedIndicator").upper(), (cls,), kwds)
 
         # Module is normally set to the file in which the class is defined
         # We are creating classes dynamically, so we allow patching the module to get meaningful metadata

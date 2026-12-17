@@ -9,6 +9,8 @@ from xclim import compute, ensembles
 from xclim import indicators as _indicators
 from xclim.core import calendar, units
 from xclim.core.collection import IndicatorCollection
+from xclim.core.indicator import registry as _registry
+from xclim.core.indicator._pickle import _register_builtin_indicators
 from xclim.core.locales import load_locale as _load_locale
 from xclim.core.options import get_options, set_options
 from xclim.indicators import atmos, convert, generic, land, seaIce
@@ -27,3 +29,5 @@ with _resources.as_file(_resources.files("xclim.data")) as _module_data:
     _indicators.icclim = IndicatorCollection.from_yaml(_module_data / "icclim", mode="raise", register=True)  # type: ignore[attr-defined]
     _indicators.anuclim = IndicatorCollection.from_yaml(_module_data / "anuclim", mode="raise", register=True)  # type: ignore[attr-defined]
     _indicators.cf = IndicatorCollection.from_yaml(_module_data / "cf", mode="raise", register=True)  # type: ignore[attr-defined]
+
+_register_builtin_indicators(_registry)
