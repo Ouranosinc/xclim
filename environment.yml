@@ -10,14 +10,12 @@ dependencies:
   - click >=8.1
   - dask >=2024.8.1
   - docstring_parser
-  - filelock >=4.2.1
   - numba >=0.60.0
   - numbagg >=0.8
   - numpy >=2.2.0
   - packaging >=24.0
   - pandas >=2.2.0
   - pint >=0.24.4
-  - pyarrow >=15.0.0 # Strongly encouraged for Pandas v2.2.0+
   - pyyaml >=6.0.1
   - scikit-learn >=1.5.0
   - scipy >=1.11.0
@@ -26,6 +24,7 @@ dependencies:
   # Performance
   - bottleneck >=1.4
   - flox >=0.9
+  - pyarrow >=15.0.0 # Strongly encouraged for Pandas v2.2.0+
   # plot
   - matplotlib >=3.9.0
   # stats
@@ -49,6 +48,7 @@ dependencies:
   - cairosvg >=2.6.0
   - coverage >=7.5.0
   - distributed >=2.0
+  - filelock >=4.3.0
   - flit >=4.0,<5.0
   - furo >=2023.9.10
   - h5netcdf >=1.5.0
