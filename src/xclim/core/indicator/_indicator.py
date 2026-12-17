@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import reduce
 from inspect import _empty as _empty_default
 from itertools import zip_longest
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 import xarray as xr
@@ -534,18 +534,21 @@ class IndexWrapper(metaclass=_IndicatorMeta):  # numpydoc ignore=PR01
                 if section.description is not None:
                     references = section.description.replace('"', "'")
 
-        new: type[IndexWrapper] = type(cls)(
-            cls.__name__,
-            (cls,),
-            {
-                "title": title,
-                "abstract": abstract,
-                "_all_parameters": inputs,
-                "outputs": outputs,
-                "notes": notes,
-                "references": references,
-                "compute": staticmethod(compute),
-            },
+        new = cast(
+            type[IndexWrapper],
+            _IndicatorMeta(
+                cls.__name__,
+                (cls,),
+                {
+                    "title": title,
+                    "abstract": abstract,
+                    "_all_parameters": inputs,
+                    "outputs": outputs,
+                    "notes": notes,
+                    "references": references,
+                    "compute": staticmethod(compute),
+                },
+            ),
         )
         return super().__new__(new)
 
@@ -751,7 +754,7 @@ class IndicatorBase(IndexWrapper):
         kwds["keywords"] = tuple((*cls.keywords, *kwds.get("keywords", [])))
 
         # Create new class object
-        new = type(cls)((identifier or "UnnamedIndicator").upper(), (cls,), kwds)
+        new = _IndicatorMeta((identifier or "UnnamedIndicator").upper(), (cls,), kwds)
 
         # Module is normally set to the file in which the class is defined
         # We are creating classes dynamically, so we allow patching the module to get meaningful metadata
