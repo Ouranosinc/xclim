@@ -27,7 +27,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
 from urllib.request import urlretrieve
 
-from filelock import FileLock
 from packaging.requirements import Requirement
 from packaging.version import Version
 from pip._vendor import pkg_resources
@@ -78,6 +77,7 @@ HAS_POOCH = bool(ilu.find_spec("pooch"))
 default_testdata_cache: Path | None
 if HAS_POOCH:
     import pooch
+    from filelock import FileLock
 
     default_testdata_cache = Path(pooch.os_cache("xclim-testdata"))
     """Default location for the testing data cache."""
@@ -493,7 +493,7 @@ def nimbus(
     if not HAS_POOCH:
         raise ImportError(
             "The `pooch` package is required to fetch the xclim testing data. "
-            "You can install it with `pip install pooch` or `pip install xclim[dev]`."
+            "You can install it with `python -m pip install --group test`."
         )
     import pooch  # pylint: disable=import-outside-toplevel
 
@@ -652,6 +652,11 @@ def gather_testing_data(
     FileNotFoundError
         If the testing data is not found.
     """
+    if not HAS_POOCH:
+        raise ImportError(
+            "The `pooch` and `filelock` packages are required to fetch the xclim testing data. "
+            "You can install them with `python -m pip install --group test`."
+        )
     if _cache_dir is None:
         raise ValueError(
             "The cache directory must be set. "
@@ -671,7 +676,7 @@ def gather_testing_data(
         else:
             cache_dir.mkdir(exist_ok=True, parents=True)
             lockfile = cache_dir.joinpath(".lock")
-            test_data_being_written = FileLock(lockfile)
+            test_data_being_written = FileLock(lockfile)  # pylint: disable=possibly-used-before-assignment
             with test_data_being_written:
                 # This flag prevents multiple calls from re-attempting to download testing data in the same pytest run
                 populate_testing_data(branch=TESTDATA_BRANCH)

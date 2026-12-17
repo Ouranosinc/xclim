@@ -32,6 +32,8 @@ Internal changes
 * Removed several obsolete `numpy` and `xarray` workarounds within the code base. (:pull:`2478`).
 * CI-related configurations for running builds using `eigen3` and `sbck` have been removed. This functionality has fully migrated to `xsdba`. No installation recipes are affected. (:pull:`2478`).
 * Several `ty` and `pyright` type-checking issues have been addressed via more code guards and more accurate type-hinting. (:pull:`2478`).
+* Migrated `filelock` from the main dependencies to the ``test`` dependency group. (:pull:`2496`).
+* Migrated `pyarrow` from the main dependencies to the ``performance`` dependency group. (:pull:`2496`).
 
 .. _changes_1.0.1:
 
