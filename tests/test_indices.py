@@ -76,6 +76,31 @@ class TestDegreeDaysApproximations:
 
         np.testing.assert_array_equal(out[:1], 89.75)
 
+    @pytest.mark.parametrize("func", ["degree_days_above_approximation", "degree_days_below_approximation"])
+    @pytest.mark.parametrize("celsius", ["tasmax", "tas"])
+    def test_mixed_units(self, tas_series, tasmin_series, tasmax_series, func, celsius):
+        tmin = np.zeros(365) + 15
+        tmean = np.zeros(365) + 17
+        tmax = np.zeros(365) + 19
+        tmax[:7] += [-3, -2, -1, 0, 1, 2, 3]
+
+        ref = {
+            "tas": tas_series(tmean + K2C),
+            "tasmin": tasmin_series(tmin + K2C),
+            "tasmax": tasmax_series(tmax + K2C),
+        }
+        mixed = dict(ref)
+        if celsius == "tasmax":
+            mixed["tasmax"] = tasmax_series(tmax, units="degC")
+        else:
+            mixed["tas"] = tas_series(tmean, units="degC")
+            mixed["tasmin"] = tasmin_series(tmin, units="degC")
+
+        exp = getattr(xcc, func)(**ref, thresh="17 °C", freq="YS")
+        out = getattr(xcc, func)(**mixed, thresh="17 °C", freq="YS")
+
+        np.testing.assert_allclose(out, exp)
+
 
 class TestAgroclimaticIndices:
     def test_corn_heat_units(self, tasmin_series, tasmax_series):

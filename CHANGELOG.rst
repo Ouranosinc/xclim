@@ -4,7 +4,7 @@ Changelog
 
 `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
 ------------------------------------------------------------
-Contributors to this version: Pascal Bourgault (:user:`aulemahal`).
+Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsley (:user:`geoffwalmsley`).
 
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -20,6 +20,7 @@ Bug fixes
 * Fix computing indicators in threads other than the main one after incomplete thread-safe options implementation in :pull:`2477`. (:issue:`2484`, :pull:`2485`).
 * The ``bohren98`` approach in ``xclim.compute.converters.relative_humidity`` was mistakenly left out of its available ``methods`` type signature and docstring. This has been relisted. (:pull:`2478`).
 * Indexing arguments have been re-introduced to indicators ``precip_accumulation`` and ``precip_average``. (:issue:`2493`, :pull:`2494`).
+* ``heating_degree_days_approximation`` now converts the threshold to the units of ``tas`` instead of ``tasmax``, which gave wrong results when ``tasmax`` and ``tas`` had different units. (:pull:`XXXX`).
 
 Internal changes
 ^^^^^^^^^^^^^^^^

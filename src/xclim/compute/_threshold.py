@@ -2208,7 +2208,7 @@ def degree_days_below_approximation(
     ----------
     :cite:cts:`spinoni_2018`
     """
-    thresh = convert_units_to(thresh, tasmax)
+    thresh = convert_units_to(thresh, tas)
     tasmax = convert_units_to(tasmax, tas)
     tasmin = convert_units_to(tasmin, tas)
 
