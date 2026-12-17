@@ -2,7 +2,11 @@
 # Tests for the Indicator objects
 from __future__ import annotations
 
+import base64
 import json
+import pickle  # noqa: S403
+import subprocess  # noqa: S404
+import sys
 from copy import deepcopy
 from inspect import signature
 from multiprocessing.pool import ThreadPool
@@ -425,6 +429,127 @@ def test_deepcopying_indicator():
     new = deepcopy(multiTemp)
     assert new.__class__ is multiTemp.__class__
     assert new is not multiTemp
+
+
+def test_pickle_builtin_indicators(tas_series):
+    tas = tas_series(np.linspace(270.0, 290.0, 365), start="2001-01-01")
+    for ind in [
+        atmos.tg_mean,
+        atmos.max_1day_precipitation_amount,
+        xclim.indicators.icclim.TG,
+        xclim.convert.saturation_vapor_pressure,
+        atmos.degree_days_exceedance_date,
+    ]:
+        for proto in (0, 2, 4, pickle.HIGHEST_PROTOCOL):
+            loaded = pickle.loads(pickle.dumps(ind, protocol=proto))  # noqa: S301
+            assert loaded.__class__ is ind.__class__
+            assert loaded.__signature__ == ind.__signature__
+            assert loaded.__doc__ == ind.__doc__
+
+        cls_loaded = pickle.loads(pickle.dumps(ind.__class__))  # noqa: S301
+        assert cls_loaded is ind.__class__
+
+    # Built-in base classes remain picklable as globals
+    assert pickle.loads(pickle.dumps(Daily)) is Daily  # noqa: S301
+
+    # Unpickled built-in indicator computes identical results
+    loaded_tg = pickle.loads(pickle.dumps(atmos.tg_mean))  # noqa: S301
+    xr.testing.assert_identical(
+        atmos.tg_mean(tas).assign_attrs(history=""),
+        loaded_tg(tas).assign_attrs(history=""),
+    )
+
+
+def test_pickle_custom_and_derived_indicators(tas_series):
+    tas = tas_series(np.linspace(270.0, 290.0, 365), start="2001-01-01")
+
+    # Module-level custom indicators (single and multi-output)
+    loaded_uni = pickle.loads(pickle.dumps(uniIndTemp))  # noqa: S301
+    xr.testing.assert_identical(
+        uniIndTemp(tas, freq="YS").assign_attrs(history=""),
+        loaded_uni(tas, freq="YS").assign_attrs(history=""),
+    )
+
+    loaded_multi = pickle.loads(pickle.dumps(multiTemp))  # noqa: S301
+    xr.testing.assert_identical(
+        multiTemp(tas, freq="YS").assign_attrs(history=""),
+        loaded_multi(tas, freq="YS").assign_attrs(history=""),
+    )
+
+    # Derived unregistered indicators (including formerly-lambda descriptions and generic compute)
+    for base_ind in [
+        atmos.tg_mean,
+        atmos.max_1day_precipitation_amount,
+        xclim.convert.saturation_vapor_pressure,
+        atmos.degree_days_exceedance_date,
+    ]:
+        derived = base_ind.copy(title="Custom derived title", register=False)
+        loaded = pickle.loads(pickle.dumps(derived))  # noqa: S301
+        assert loaded.title == "Custom derived title"
+        assert loaded.get_parent_ids() == derived.get_parent_ids()
+        assert loaded.__signature__ == derived.__signature__
+
+    # Derived indicator with callable description actually formats identically
+    esat_copy = xclim.convert.saturation_vapor_pressure.copy(title="Custom e_sat", register=False)
+    esat_loaded = pickle.loads(pickle.dumps(esat_copy))  # noqa: S301
+    xr.testing.assert_identical(
+        esat_copy(tas).assign_attrs(history=""),
+        esat_loaded(tas).assign_attrs(history=""),
+    )
+
+    # Custom indicator built from generic compute with relative units + input mapping
+    custom_gen = Daily(
+        identifier="custom_tas_exceed",
+        compute=xclim.compute.generic.count_occurrences,
+        input={"data": "tas"},
+        parameters={"condition": ">"},
+        outputs=[{"units": "days"}],
+        register=False,
+    )
+    gen_loaded = pickle.loads(pickle.dumps(custom_gen))  # noqa: S301
+    assert gen_loaded.compute.in_units == custom_gen.compute.in_units
+    assert gen_loaded.compute.__wrapped__ is custom_gen.compute.__wrapped__
+    xr.testing.assert_identical(
+        custom_gen(tas, thresh="5 degC", freq="YS").assign_attrs(history=""),
+        gen_loaded(tas, thresh="5 degC", freq="YS").assign_attrs(history=""),
+    )
+
+
+def test_pickle_indicator_subprocess(tas_series):
+    tas = tas_series(np.linspace(270.0, 290.0, 365), start="2001-01-01")
+    custom_reg = atmos.tg_mean.copy(identifier="test_pickle_subproc_tg", title="Reg TG", register=True)
+    custom_unreg = atmos.tg_mean.copy(title="Unreg TG", register=False)
+    try:
+        payload = pickle.dumps(
+            {
+                "builtin": atmos.tg_mean,
+                "icclim": xclim.indicators.icclim.TG,
+                "custom_reg": custom_reg,
+                "custom_unreg": custom_unreg,
+                "tas": tas,
+            }
+        )
+    finally:
+        registry.pop("test_pickle_subproc_tg", None)
+
+    b64 = base64.b64encode(payload).decode("ascii")
+    child_code = (
+        "import base64, pickle\n"
+        f"data = pickle.loads(base64.b64decode({b64!r}))\n"
+        "import xclim as xc\n"
+        "assert data['builtin'].__class__ is xc.atmos.tg_mean.__class__\n"
+        "assert data['icclim'].__class__ is xc.indicators.icclim.TG.__class__\n"
+        "assert data['custom_reg'].identifier == 'test_pickle_subproc_tg'\n"
+        "assert data['custom_reg'].title == 'Reg TG'\n"
+        "assert data['custom_reg'].get_parent_ids() == ['tg_mean']\n"
+        "assert data['custom_unreg'].title == 'Unreg TG'\n"
+        "assert data['custom_unreg'].get_parent_ids() == ['tg_mean']\n"
+        "out_builtin = data['builtin'](data['tas'])\n"
+        "out_reg = data['custom_reg'](data['tas'])\n"
+        "assert float(out_builtin.tg_mean.values[0]) == float(out_reg.tg_mean.values[0])\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", child_code], capture_output=True, text=True, check=False)  # noqa: S603
+    assert proc.returncode == 0, proc.stderr
 
 
 def test_missing(tas_series, as_da):
