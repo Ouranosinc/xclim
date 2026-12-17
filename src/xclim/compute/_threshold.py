@@ -2047,7 +2047,8 @@ def snowfall_frequency(
     ----------
     :cite:cts:`frei_snowfall_2018`.
     """
-    snow_days = count_occurrences(prsn, condition=">", thresh=thresh, freq=freq)
+    with units.context("hydro"):
+        snow_days = count_occurrences(prsn, condition=">", thresh=thresh, freq=freq)
     total_days = prsn.resample(time=freq).count(dim="time")
     snow_freq = snow_days / total_days * 100
     snow_freq = snow_freq.assign_attrs(**snow_days.attrs)

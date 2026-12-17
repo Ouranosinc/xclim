@@ -1215,6 +1215,21 @@ class TestRainOnFrozenGround:
         assert out[0] == 1
 
 
+class TestSnowfallFrequency:
+    @pytest.mark.parametrize("units", ["kg m-2 s-1", "mm/day"])
+    def test_simple(self, prsn_series, units):
+        a = np.zeros(365)
+        a[:7] += [0.5, 1, 2, 3, 0, 4, 1.5]  # 4 days above 1 mm/day in the first month
+        if units == "kg m-2 s-1":
+            a /= 86400
+
+        prsn = prsn_series(a, units=units)
+
+        out = xcc.snowfall_frequency(prsn, thresh="1 mm/day", freq="MS")
+        np.testing.assert_allclose(out[0], 4 / 31 * 100)
+        assert out.units == "%"
+
+
 class TestTGXN10p:
     def test_tg10p_simple(self, tas_series):
         i = 366
