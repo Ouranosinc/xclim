@@ -1668,17 +1668,22 @@ tn10p = TempWithIndexing(
 )
 
 
+def _degree_days_exceedance_date_description(**kws: Any) -> str:
+    """Return formatted description template for degree_days_exceedance_date."""
+    return (
+        "Day of year when the integral of degree days (mean daily temperature {condition} {thresh}) "
+        "exceeds {sum_thresh}"
+        + (", with the cumulative sum starting from {after_date}." if kws["after_date"] is not None else ".")
+    )
+
+
 degree_days_exceedance_date = Temp(
     title="Degree day exceedance date",
     identifier="degree_days_exceedance_date",
     units="",
     standard_name="day_of_year",
     long_name="Day of year when the integral of mean daily temperature {condition} {thresh} exceeds {sum_thresh}",
-    description=lambda **kws: (
-        "Day of year when the integral of degree days (mean daily temperature {condition} {thresh}) "
-        "exceeds {sum_thresh}"
-        + (", with the cumulative sum starting from {after_date}." if kws["after_date"] is not None else ".")
-    ),
+    description=_degree_days_exceedance_date_description,
     abstract="The day of the year when the sum of degree days exceeds a threshold, occurring after a given date. "
     "Degree days are calculated above or below a given temperature threshold.",
     cell_methods="",

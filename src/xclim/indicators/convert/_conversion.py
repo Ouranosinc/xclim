@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from xclim.compute import converters
 from xclim.core import InputKind
 from xclim.core.indicator import Indicator
@@ -146,19 +148,81 @@ wind_profile = Converter(
     compute=converters.wind_profile,
 )
 
+
+def _esat_description(**kws: Any) -> str:
+    """Return formatted description template for saturation_vapor_pressure."""
+    return "The saturation vapour pressure was calculated from a temperature according to the {method} method." + (
+        " The computation was done in reference to ice for temperatures below {ice_thresh}."
+        if kws["ice_thresh"] is not None
+        else ""
+    )
+
+
+def _hurs_fromdewpoint_description(**kws: Any) -> str:
+    """Return formatted description template for relative_humidity_from_dewpoint."""
+    return (
+        "Computed from temperature, and dew point temperature through the "
+        "saturation vapour pressures, which were calculated "
+        "according to the {method} method."
+    ) + (
+        " The computation was done in reference to ice for temperatures below {ice_thresh}."
+        if kws["ice_thresh"] is not None
+        else ""
+    )
+
+
+def _hurs_description(**kws: Any) -> str:
+    """Return formatted description template for relative_humidity."""
+    return (
+        "Computed from temperature, specific humidity and pressure through the saturation vapour pressure, "
+        "which was calculated from temperature according to the {method} method."
+    ) + (
+        " The computation was done in reference to ice for temperatures below {ice_thresh}."
+        if kws["ice_thresh"] is not None
+        else ""
+    )
+
+
+def _huss_description(**kws: Any) -> str:
+    """Return formatted description template for specific_humidity."""
+    return (
+        "Computed from temperature, relative humidity and pressure through the saturation vapour pressure, "
+        "which was calculated from temperature according to the {method} method."
+    ) + (
+        " The computation was done in reference to ice for temperatures below {ice_thresh}."
+        if kws["ice_thresh"] is not None
+        else ""
+    )
+
+
+def _vpd_description(**kws: Any) -> str:
+    """Return formatted description template for vapor_pressure_deficit."""
+    return (
+        "The difference between the saturation vapour pressure and the actual vapour pressure,"
+        "calculated from temperature and relative humidity according to the {method} method."
+    ) + (
+        " The computation was done in reference to ice for temperatures below {ice_thresh}."
+        if kws["ice_thresh"] is not None
+        else ""
+    )
+
+
+def _wind_chill_description(**kws: Any) -> str:
+    """Return formatted description template for wind_chill_index."""
+    return "Wind chill index describing the temperature felt by the average person in response to cold wind." + (
+        "A slow-wind version of the wind chill index was used for wind speeds under 5 km/h and invalid "
+        "temperatures were masked (T > 0°C)."
+        if kws["method"] == "CAN"
+        else "Invalid temperatures (T > 50°F) and winds (V < 3 mph) where masked."
+    )
+
+
 saturation_vapor_pressure = Converter(
     title="Saturation vapour pressure (e_sat)",
     identifier="e_sat",
     units="Pa",
     long_name='Saturation vapour pressure ("{method}" method)',
-    description=lambda **kws: (
-        ("The saturation vapour pressure was calculated from a temperature according to the {method} method.")
-        + (
-            " The computation was done in reference to ice for temperatures below {ice_thresh}."
-            if kws["ice_thresh"] is not None
-            else ""
-        )
-    ),
+    description=_esat_description,
     abstract="Calculation of the saturation vapour pressure from the temperature, according to a given method. "
     "If ice_thresh is given, the calculation is done with reference to ice for temperatures below this threshold.",
     compute=converters.saturation_vapor_pressure,
@@ -172,18 +236,7 @@ relative_humidity_from_dewpoint = Converter(
     var_name="hurs",
     long_name='Relative humidity ("{method}" method)',
     standard_name="relative_humidity",
-    description=lambda **kws: (
-        (
-            "Computed from temperature, and dew point temperature through the "
-            "saturation vapour pressures, which were calculated "
-            "according to the {method} method."
-        )
-        + (
-            " The computation was done in reference to ice for temperatures below {ice_thresh}."
-            if kws["ice_thresh"] is not None
-            else ""
-        )
-    ),
+    description=_hurs_fromdewpoint_description,
     abstract="Calculation of relative humidity from temperature and dew point using the saturation vapour pressure.",
     compute=converters.relative_humidity,
     parameters={
@@ -202,17 +255,7 @@ relative_humidity = Converter(
     var_name="hurs",
     long_name='Relative Humidity ("{method}" method)',
     standard_name="relative_humidity",
-    description=lambda **kws: (
-        (
-            "Computed from temperature, specific humidity and pressure through the saturation vapour pressure, "
-            "which was calculated from temperature according to the {method} method."
-        )
-        + (
-            " The computation was done in reference to ice for temperatures below {ice_thresh}."
-            if kws["ice_thresh"] is not None
-            else ""
-        )
-    ),
+    description=_hurs_description,
     abstract="Calculation of relative humidity from temperature, "
     "specific humidity, and pressure using the saturation vapour pressure.",
     compute=converters.relative_humidity,
@@ -232,17 +275,7 @@ specific_humidity = Converter(
     var_name="huss",
     long_name='Specific Humidity ("{method}" method)',
     standard_name="specific_humidity",
-    description=lambda **kws: (
-        (
-            "Computed from temperature, relative humidity and pressure through the saturation vapour pressure, "
-            "which was calculated from temperature according to the {method} method."
-        )
-        + (
-            " The computation was done in reference to ice for temperatures below {ice_thresh}."
-            if kws["ice_thresh"] is not None
-            else ""
-        )
-    ),
+    description=_huss_description,
     abstract="Calculation of specific humidity from temperature, "
     "relative humidity, and pressure using the saturation vapour pressure.",
     compute=converters.specific_humidity,
@@ -290,17 +323,7 @@ vapor_pressure_deficit = Converter(
     units="Pa",
     long_name='Vapour pressure deficit ("{method}" method)',
     standard_name="water_vapor_saturation_deficit_in_air",
-    description=lambda **kws: (
-        (
-            "The difference between the saturation vapour pressure and the actual vapour pressure,"
-            "calculated from temperature and relative humidity according to the {method} method."
-        )
-        + (
-            " The computation was done in reference to ice for temperatures below {ice_thresh}."
-            if kws["ice_thresh"] is not None
-            else ""
-        )
-    ),
+    description=_vpd_description,
     abstract="Difference between the saturation vapour pressure and the actual vapour pressure.",
     compute=converters.vapor_pressure_deficit,
 )
@@ -369,15 +392,7 @@ wind_chill_index = Converter(
     identifier="wind_chill",
     units="degC",
     long_name="Wind chill factor",
-    description=lambda **kws: (
-        ("Wind chill index describing the temperature felt by the average person in response to cold wind.")
-        + (
-            "A slow-wind version of the wind chill index was used for wind speeds under 5 km/h and invalid "
-            "temperatures were masked (T > 0°C)."
-            if kws["method"] == "CAN"
-            else "Invalid temperatures (T > 50°F) and winds (V < 3 mph) where masked."
-        )
-    ),
+    description=_wind_chill_description,
     abstract="Wind chill factor is an index that equates to how cold an average person feels. "
     "It is calculated from the temperature and the wind speed at 10 m. "
     "As defined by Environment and Climate Change Canada, a second formula is used for light winds. "
