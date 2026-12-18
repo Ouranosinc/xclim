@@ -2203,7 +2203,13 @@ def degree_days_below_approximation(
     - ``thresh > tasmax`` : (thresh - tas)
     - ``tasmax >= thresh > tas`` : ``(thresh - tasmin) / 2 - (tasmax - thresh) / 4``
     - ``tas >= thresh > tasmin`` : ``(thresh - tasmin) / 4``
-    - ``tasmin > thresh`` : 0.
+    For each day, the integrated quantity depends on where the threshold lies
+    in relation to the three (3) temperature statistics:
+
+    - ``thresh > tasmax`` : ``(thresh - tas)``
+    - ``tasmax >= thresh > tas`` : ``(thresh - tasmin) / 2 - (tasmax - thresh) / 4``
+    - ``tas >= thresh > tasmin`` : ``(thresh - tasmin) / 4``
+    - ``tasmin > thresh`` : ``0.``
 
     References
     ----------
