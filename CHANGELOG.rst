@@ -9,6 +9,7 @@ Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsl
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 * The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
+* Added new ``climdex`` option for ``check_missing`` methods. This method marks months missing four (4) or more days as well as years that are missing 16 or more days as invalid. (:pull:`2487`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
@@ -34,6 +35,8 @@ Internal changes
 * Removed several obsolete `numpy` and `xarray` workarounds within the code base. (:pull:`2478`).
 * CI-related configurations for running builds using `eigen3` and `sbck` have been removed. This functionality has fully migrated to `xsdba`. No installation recipes are affected. (:pull:`2478`).
 * Several `ty` and `pyright` type-checking issues have been addressed via more code guards and more accurate type-hinting. (:pull:`2478`).
+* Migrated `filelock` from the main dependencies to the ``test`` dependency group. (:pull:`2496`).
+* Migrated `pyarrow` from the main dependencies to the ``performance`` dependency group. (:pull:`2496`).
 
 .. _changes_1.0.1:
 
