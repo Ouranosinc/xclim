@@ -19,10 +19,10 @@ import xarray as xr
 import xclim
 from xclim import atmos
 from xclim.compute import tg_mean
-from xclim.core import VARIABLES, InputKind, MissingVariableError, Quantified
+from xclim.core import VARIABLES, InputKind, MissingVariableError, Quantified, ValidationError
 from xclim.core.calendar import select_time
 from xclim.core.indicator import Daily, IndexWrapper, Indicator, ResamplingIndicator, registry
-from xclim.core.units import convert_units_to, declare_units, units
+from xclim.core.units import convert_units_to, declare_relative_units, declare_units, units
 from xclim.testing import list_input_variables
 
 
@@ -513,6 +513,85 @@ def test_pickle_custom_and_derived_indicators(tas_series):
         custom_gen(tas, thresh="5 degC", freq="YS").assign_attrs(history=""),
         gen_loaded(tas, thresh="5 degC", freq="YS").assign_attrs(history=""),
     )
+
+
+def _raw_relative_compute(da: xr.DataArray, thresh: Quantified = "0.0 degC") -> xr.DataArray:
+    """
+    Compute difference from a threshold.
+
+    Returns
+    -------
+    xr.DataArray
+        Difference from threshold.
+    """
+    out = da - convert_units_to(thresh, da)
+    out.attrs["units"] = da.units
+    return out
+
+
+def test_pickle_dynamic_relative_units(tas_series):
+    tas = tas_series(np.linspace(270.0, 290.0, 365), start="2001-01-01")
+
+    # Dynamically applied declare_relative_units only
+    rel_only = Indicator(
+        identifier="test_pickle_rel_only",
+        compute=declare_relative_units(thresh="<da>")(_raw_relative_compute),
+        register=False,
+    )
+    loaded_rel = pickle.loads(pickle.dumps(rel_only))  # noqa: S301
+    assert loaded_rel.compute.relative_units == {"thresh": "<da>"}
+    assert loaded_rel.compute.__wrapped__ is _raw_relative_compute
+    xr.testing.assert_identical(
+        rel_only(tas, thresh="5 degC").assign_attrs(history=""),
+        loaded_rel(tas, thresh="5 degC").assign_attrs(history=""),
+    )
+    with pytest.raises(ValidationError):
+        loaded_rel(tas, thresh="5 m")
+
+    # Dynamically stacked declare_units(declare_relative_units(...))
+    stacked = Indicator(
+        identifier="test_pickle_rel_stacked",
+        compute=declare_units(da="[temperature]")(declare_relative_units(thresh="<da>")(_raw_relative_compute)),
+        register=False,
+    )
+    loaded_stacked = pickle.loads(pickle.dumps(stacked))  # noqa: S301
+    assert loaded_stacked.compute.in_units == stacked.compute.in_units
+    assert loaded_stacked.compute.relative_units == {"thresh": "<da>"}
+    assert loaded_stacked.compute.__wrapped__.__wrapped__ is _raw_relative_compute
+    xr.testing.assert_identical(
+        stacked(tas, thresh="5 degC").assign_attrs(history=""),
+        loaded_stacked(tas, thresh="5 degC").assign_attrs(history=""),
+    )
+
+
+def test_pickle_colliding_builtin_identifier(tas_series):
+    tas = tas_series(np.linspace(270.0, 290.0, 365), start="2001-01-01")
+    orig_tg = registry["tg_mean"]
+    try:
+        with pytest.warns(UserWarning, match="already exists and will be overwritten"):
+            overridden_tg = atmos.tg_mean.copy(identifier="tg_mean", title="Overridden TG", register=True)
+
+        loaded_overridden = pickle.loads(pickle.dumps(overridden_tg))  # noqa: S301
+        assert loaded_overridden.identifier == "tg_mean"
+        assert loaded_overridden.title == "Overridden TG"
+        assert loaded_overridden.__class__ is not orig_tg.__class__
+        xr.testing.assert_identical(
+            overridden_tg(tas).assign_attrs(history=""),
+            loaded_overridden(tas).assign_attrs(history=""),
+        )
+
+        # Original built-in reference still resolves to the built-in class
+        loaded_orig = pickle.loads(pickle.dumps(orig_tg))  # noqa: S301
+        assert loaded_orig.__class__ is orig_tg.__class__
+        assert loaded_orig.title == orig_tg.title
+    finally:
+        registry["tg_mean"] = orig_tg
+
+    # Unregistered indicator reusing a built-in identifier
+    unreg_colliding = atmos.tg_mean.copy(identifier="tg_mean", title="Unreg colliding TG", register=False)
+    loaded_unreg = pickle.loads(pickle.dumps(unreg_colliding))  # noqa: S301
+    assert loaded_unreg.title == "Unreg colliding TG"
+    assert loaded_unreg.__class__ is not orig_tg.__class__
 
 
 def test_pickle_indicator_subprocess(tas_series):

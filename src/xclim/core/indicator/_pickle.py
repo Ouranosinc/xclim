@@ -7,11 +7,16 @@ import sys
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from xclim.core.units import declare_units
+from xclim.core.units import declare_relative_units, declare_units
 
 # Mapping of built-in indicator identifiers to their dynamically created classes,
 # populated once xclim finishes importing.
 _builtin_indicator_classes: dict[str, type] = {}
+
+_UNIT_DECORATORS: dict[str, Callable[..., Callable]] = {
+    "in_units": declare_units,
+    "relative_units": declare_relative_units,
+}
 
 _SKIP_CLASS_ATTRS = frozenset(
     {
@@ -61,14 +66,14 @@ def _reconstruct_indicator_class(
     bases: tuple[type, ...],
     namespace: dict[str, Any],
     module: str,
-    staticmethods: dict[str, tuple[Callable, dict[str, str] | None]] | None = None,
+    staticmethods: dict[str, tuple[Callable, tuple[tuple[str, dict[str, str]], ...]]] | None = None,
 ) -> type:
     """Reconstruct a dynamically created Indicator class during unpickling."""
     ns = dict(namespace)
     if staticmethods:
-        for attr, (func, in_units) in staticmethods.items():
-            if in_units is not None:
-                func = declare_units(**in_units)(func)
+        for attr, (func, unit_wrappers) in staticmethods.items():
+            for kind, units_map in unit_wrappers:
+                func = _UNIT_DECORATORS[kind](**units_map)(func)
             ns[attr] = staticmethod(func)
     cls = _IndicatorMeta(name, bases, ns)
     cls.__module__ = module
@@ -85,16 +90,25 @@ def _reduce_indicator_class(cls: type) -> str | tuple[Callable, tuple[Any, ...]]
         return (_get_registered_indicator_class, (identifier,))
 
     namespace: dict[str, Any] = {}
-    staticmethods: dict[str, tuple[Callable, dict[str, str] | None]] = {}
+    staticmethods: dict[str, tuple[Callable, tuple[tuple[str, dict[str, str]], ...]]] = {}
     for key, val in cls.__dict__.items():
         if key in _SKIP_CLASS_ATTRS:
             continue
         if isinstance(val, staticmethod):
             func = val.__func__
-            if not _is_importable(func) and hasattr(func, "in_units") and hasattr(func, "__wrapped__"):
-                staticmethods[key] = (func.__wrapped__, func.in_units)
-            else:
-                staticmethods[key] = (func, None)
+            wrappers: list[tuple[str, dict[str, str]]] = []
+            while not _is_importable(func) and hasattr(func, "__wrapped__"):
+                wrapped = func.__wrapped__
+                in_units = getattr(func, "in_units", None)
+                rel_units = getattr(func, "relative_units", None)
+                if in_units is not None and in_units is not getattr(wrapped, "in_units", None):
+                    wrappers.append(("in_units", dict(in_units)))
+                elif rel_units is not None and rel_units is not getattr(wrapped, "relative_units", None):
+                    wrappers.append(("relative_units", dict(rel_units)))
+                else:
+                    break
+                func = wrapped
+            staticmethods[key] = (func, tuple(reversed(wrappers)))
         else:
             namespace[key] = val
 
