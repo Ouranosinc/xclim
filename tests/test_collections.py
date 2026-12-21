@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pickle  # noqa: S403
 import platform
 from importlib.util import find_spec
 from inspect import _empty  # noqa
@@ -249,6 +250,53 @@ indicator:
     fsch = tmp_path / "schema.yml"
     fsch.write_text(sch)
     IndicatorCollection.from_yaml(fh, name="test3", validate=fsch)
+
+
+def test_pickle_collections(tmp_path, pr_series):
+    # Built-in virtual indicator collections
+    for coll in [indicators.icclim, indicators.anuclim, indicators.cf]:
+        loaded = pickle.loads(pickle.dumps(coll))  # noqa: S301
+        assert isinstance(loaded, IndicatorCollection)
+        assert loaded.name == coll.name
+        assert list(loaded.keys()) == list(coll.keys())
+        first_key = next(iter(coll.keys()))
+        assert getattr(loaded, first_key).__class__ is getattr(coll, first_key).__class__
+
+    # Custom YAML collection with bases and unregistered indicators
+    yml = """
+realm: atmos
+bases:
+  my_base:
+    base: Daily
+    compute: statistics
+    input:
+      data: pr
+    parameters:
+      statistic: max
+indicators:
+  my_ind:
+    base: .my_base
+    title: My derived indicator
+    outputs:
+      - var_name: my_ind
+        units: mm/d
+"""
+    fh = tmp_path / "custom_pickle.yml"
+    fh.write_text(yml)
+    coll = IndicatorCollection.from_yaml(fh, name="custom_pickle", register=False)
+
+    loaded = pickle.loads(pickle.dumps(coll))  # noqa: S301
+    assert isinstance(loaded, IndicatorCollection)
+    assert loaded.name == "custom_pickle"
+    assert "my_base" in loaded.bases
+    assert issubclass(loaded.my_ind.__class__, loaded.bases["my_base"])
+    assert "custom_pickle.my_base" in loaded.my_ind.get_parent_ids()
+
+    pr = pr_series([2.0] * 365, start="2001-01-01")
+    xr.testing.assert_identical(
+        coll.my_ind(pr, freq="YS").assign_attrs(history=""),
+        loaded.my_ind(pr, freq="YS").assign_attrs(history=""),
+    )
 
 
 class TestOfficialYaml(yamale.YamaleTestCase):

@@ -23,6 +23,7 @@ Bug fixes
 * Indexing arguments have been re-introduced to indicators ``precip_accumulation`` and ``precip_average``. (:issue:`2493`, :pull:`2494`).
 * ``heating_degree_days_approximation`` now converts the threshold to the units of ``tas`` instead of ``tasmax``, which gave wrong results when ``tasmax`` and ``tas`` had different units. (:pull:`2498`).
 * ``xclim.compute.snowfall_frequency`` now applies the hydro units context, so a snowfall flux (e.g. ``kg m-2 s-1``) can be compared to a liquid water equivalent threshold such as its default of ``1 mm/day``. (:pull:`2498`).
+* Fixed pickling of ``Indicator`` instances, dynamically created indicator classes, and ``IndicatorCollection`` objects. (:issue:`2443`, :pull:`2497`).
 
 Internal changes
 ^^^^^^^^^^^^^^^^
