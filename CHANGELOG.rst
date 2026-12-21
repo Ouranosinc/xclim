@@ -2,18 +2,37 @@
 Changelog
 =========
 
-`Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
-------------------------------------------------------------
-Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsley (:user:`geoffwalmsley`).
+..
+    `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
+    ------------------------------------------------------------
+    Contributors to this version:
+
+    New indicators and features
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    * N/A
+
+    Breaking changes
+    ^^^^^^^^^^^^^^^^
+    * N/A
+
+    Internal changes
+    ^^^^^^^^^^^^^^^^
+    * N/A
+
+.. _changes_1.0.2:
+
+`v1.0.2 <https://github.com/Ouranosinc/xclim/tree/v1.0.2>`_ (2026-12-21)
+------------------------------------------------------------------------
+Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsley (:user:`geoffwalmsley`), Trevor James Smith (:user:`Zeitsperre`).
 
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 * The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
-* Added new ``climdex`` option for ``check_missing`` methods. This method marks months missing four (4) or more days as well as years that are missing 16 or more days as invalid. (:pull:`2487`).
+* Added new ``climdex`` option for ``xclim.core.missing.check_missing`` methods. This method marks months missing four (4) or more days as well as years that are missing 16 or more days as invalid. (:pull:`2487`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
-* Deprecated argument ``copy`` of ``xclim.core.calendar.percentile_doy``. It now defaults to not copying in the percentile calculation if a copy was already done in the data preparation or to copy if the preparation yielded a read-only array (only possible with xarray > 2026.09). (:issue:`2390`, :pull:`2483`).
+* Deprecated argument ``copy`` of ``xclim.core.calendar.percentile_doy``. It now defaults to not copying in the percentile calculation if a copy was already done in the data preparation or to copy if the preparation yielded a read-only array (only possible with `xarray >2026.09`). (:issue:`2390`, :pull:`2483`).
 * A handful of dependencies have been updated to better follow SciPy SPEC-0 recommendations (`ipython >=8.30.0`, `numpy >=2.2.0`, `scikit-learn >=1.5.0`). (:pull:`2481`).
 
 Bug fixes
@@ -21,8 +40,8 @@ Bug fixes
 * Fix computing indicators in threads other than the main one after incomplete thread-safe options implementation in :pull:`2477`. (:issue:`2484`, :pull:`2485`).
 * The ``bohren98`` approach in ``xclim.compute.converters.relative_humidity`` was mistakenly left out of its available ``methods`` type signature and docstring. This has been relisted. (:pull:`2478`).
 * Indexing arguments have been re-introduced to indicators ``precip_accumulation`` and ``precip_average``. (:issue:`2493`, :pull:`2494`).
-* ``heating_degree_days_approximation`` now converts the threshold to the units of ``tas`` instead of ``tasmax``, which gave wrong results when ``tasmax`` and ``tas`` had different units. (:pull:`2498`).
-* ``xclim.compute.snowfall_frequency`` now applies the hydro units context, so a snowfall flux (e.g. ``kg m-2 s-1``) can be compared to a liquid water equivalent threshold such as its default of ``1 mm/day``. (:pull:`2498`).
+* ``xclim.compute.heating_degree_days_approximation`` now converts the threshold to the units of ``tas`` instead of ``tasmax``, which gave wrong results when ``tasmax`` and ``tas`` had different units. (:pull:`2498`).
+* ``xclim.compute.snowfall_frequency`` now applies the ``"hydro"`` units context, so a snowfall flux (e.g. ``kg m-2 s-1``) can be compared to a liquid water equivalent threshold such as its default of ``1 mm/day``. (:pull:`2498`).
 * Fixed pickling of ``Indicator`` instances, dynamically created indicator classes, and ``IndicatorCollection`` objects. (:issue:`2443`, :pull:`2497`).
 
 Internal changes
