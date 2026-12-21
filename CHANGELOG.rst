@@ -2,8 +2,27 @@
 Changelog
 =========
 
-`Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
-------------------------------------------------------------
+..
+    `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
+    ------------------------------------------------------------
+    Contributors to this version:
+
+    New indicators and features
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    * N/A
+
+    Breaking changes
+    ^^^^^^^^^^^^^^^^
+    * N/A
+
+    Internal changes
+    ^^^^^^^^^^^^^^^^
+    * N/A
+
+.. _changes_1.0.2:
+
+`v1.0.2 <https://github.com/Ouranosinc/xclim/tree/v1.0.2>`_ (2026-12-21)
+------------------------------------------------------------------------
 Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsley (:user:`geoffwalmsley`), Trevor James Smith (:user:`Zeitsperre`).
 
 New indicators and features
