@@ -2047,7 +2047,8 @@ def snowfall_frequency(
     ----------
     :cite:cts:`frei_snowfall_2018`.
     """
-    snow_days = count_occurrences(prsn, condition=">", thresh=thresh, freq=freq)
+    with units.context("hydro"):
+        snow_days = count_occurrences(prsn, condition=">", thresh=thresh, freq=freq)
     total_days = prsn.resample(time=freq).count(dim="time")
     snow_freq = snow_days / total_days * 100
     snow_freq = snow_freq.assign_attrs(**snow_days.attrs)
@@ -2197,18 +2198,18 @@ def degree_days_below_approximation(
     Notes
     -----
     For each day, the integrated quantity depends on where the threshold lies
-    in relation to the 3 temperature statistics.
+    in relation to the three (3) temperature statistics:
 
-    - ``thresh > tasmax`` : (thresh - tas)
+    - ``thresh > tasmax`` : ``(thresh - tas)``
     - ``tasmax >= thresh > tas`` : ``(thresh - tasmin) / 2 - (tasmax - thresh) / 4``
     - ``tas >= thresh > tasmin`` : ``(thresh - tasmin) / 4``
-    - ``tasmin > thresh`` : 0.
+    - ``tasmin > thresh`` : ``0.``
 
     References
     ----------
     :cite:cts:`spinoni_2018`
     """
-    thresh = convert_units_to(thresh, tasmax)
+    thresh = convert_units_to(thresh, tas)
     tasmax = convert_units_to(tasmax, tas)
     tasmin = convert_units_to(tasmin, tas)
 

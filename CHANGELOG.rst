@@ -9,6 +9,7 @@ Contributors to this version: Pascal Bourgault (:user:`aulemahal`), Geoff Walmsl
 New indicators and features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 * The standard name checks of indicators now includes standard name aliases and standard names of quantities that are implicitly convertible to the expected one (for example liquid precipitation rates instead of precipitation flux). (:issue:`2480`, :pull:`2482`).
+* Added new ``climdex`` option for ``check_missing`` methods. This method marks months missing four (4) or more days as well as years that are missing 16 or more days as invalid. (:pull:`2487`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
@@ -20,6 +21,8 @@ Bug fixes
 * Fix computing indicators in threads other than the main one after incomplete thread-safe options implementation in :pull:`2477`. (:issue:`2484`, :pull:`2485`).
 * The ``bohren98`` approach in ``xclim.compute.converters.relative_humidity`` was mistakenly left out of its available ``methods`` type signature and docstring. This has been relisted. (:pull:`2478`).
 * Indexing arguments have been re-introduced to indicators ``precip_accumulation`` and ``precip_average``. (:issue:`2493`, :pull:`2494`).
+* ``heating_degree_days_approximation`` now converts the threshold to the units of ``tas`` instead of ``tasmax``, which gave wrong results when ``tasmax`` and ``tas`` had different units. (:pull:`2498`).
+* ``xclim.compute.snowfall_frequency`` now applies the hydro units context, so a snowfall flux (e.g. ``kg m-2 s-1``) can be compared to a liquid water equivalent threshold such as its default of ``1 mm/day``. (:pull:`2498`).
 * Fixed pickling of ``Indicator`` instances, dynamically created indicator classes, and ``IndicatorCollection`` objects. (:issue:`2443`, :pull:`2497`).
 
 Internal changes

@@ -17,7 +17,7 @@ from xclim.indicators import atmos, convert, generic, land, seaIce
 
 __author__ = """Travis Logan"""
 __email__ = "logan.travis@ouranos.ca"
-__version__ = "1.0.2-beta.6"
+__version__ = "1.0.2-beta.8"
 
 with _resources.as_file(_resources.files("xclim.data")) as _module_data:
     # Load official locales
