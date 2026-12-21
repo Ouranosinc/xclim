@@ -15,7 +15,7 @@ Breaking changes
 ^^^^^^^^^^^^^^^^
 * Deprecated argument ``copy`` of ``xclim.core.calendar.percentile_doy``. It now defaults to not copying in the percentile calculation if a copy was already done in the data preparation or to copy if the preparation yielded a read-only array (only possible with xarray > 2026.09). (:issue:`2390`, :pull:`2483`).
 * A handful of dependencies have been updated to better follow SciPy SPEC-0 recommendations (`ipython >=8.30.0`, `numpy >=2.2.0`, `scikit-learn >=1.5.0`). (:pull:`2481`).
-* ``xclim.atmos.standardized_precipitation_evapotranspiration_index`` now defaults to the log-logistic (``"fisk"``) distribution instead of ``"gamma"`` to avoid location-parameter collapse on negative water budgets and align with standard SPEI practice. (:issue:`2499`).
+* ``xclim.atmos.standardized_precipitation_evapotranspiration_index`` now defaults to the log-logistic (``"fisk"``) distribution instead of ``"gamma"`` to avoid location-parameter collapse on negative water budgets and align with standard SPEI practice. (:issue:`2499`, :pull:`2501`).
 
 Bug fixes
 ^^^^^^^^^
