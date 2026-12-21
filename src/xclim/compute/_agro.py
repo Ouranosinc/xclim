@@ -1201,7 +1201,7 @@ def standardized_precipitation_evapotranspiration_index(
     wb: xr.DataArray,
     freq: Freq | None = "MS",
     window: int = 1,
-    dist: Literal["gamma", "fisk", "genextreme", "lognorm"] | rv_continuous = "gamma",
+    dist: Literal["gamma", "fisk", "genextreme", "lognorm"] | rv_continuous = "fisk",
     method: Literal["APP", "ML", "PWM"] = "ML",
     fitkwargs: dict | None = None,
     cal_start: DateStr | None = None,
@@ -1212,9 +1212,8 @@ def standardized_precipitation_evapotranspiration_index(
     r"""
     Standardized Precipitation Evapotranspiration Index (SPEI).
 
-    Precipitation minus potential evapotranspiration data (PET) fitted to a statistical distribution (dist), transformed
-    to a cdf,  and inverted back to a gaussian normal pdf. The potential evapotranspiration is calculated with a given
-    method (`method`).
+    Water budget (precipitation minus potential evapotranspiration) data fitted to a statistical distribution (`dist`)
+    with a given fitting method (`method`), transformed to a cdf, and inverted back to a standard normal distribution.
 
     Parameters
     ----------
@@ -1230,7 +1229,7 @@ def standardized_precipitation_evapotranspiration_index(
         Default: 1.
     dist : {"gamma", "fisk", "genextreme", "lognorm"} or scipy.stats.rv_continuous
         Name of the univariate distribution, or a callable scipy.stats.rv_continuous (see :py:mod:`scipy.stats`).
-        Default: "gamma".
+        Default: "fisk".
     method : {"APP", "ML", "PWM"}
         Name of the fitting method, such as "ML" (maximum likelihood), "APP" (approximate). The approximate method
         uses a deterministic function that does not involve any optimization, which can be sensitive to noise.
@@ -1263,6 +1262,21 @@ def standardized_precipitation_evapotranspiration_index(
     standardized_precipitation_index : Standardized Precipitation Index.
     xclim.compute.stats.standardized_index : Standardized Index.
     xclim.compute.stats.standardized_index_fit_params : Standardized Index Fit Params.
+
+    Notes
+    -----
+    * N-month SPEI / N-day SPEI is determined by choosing `window = N` and the appropriate frequency `freq`.
+    * Supported statistical distributions are: ``["fisk", "gamma", "genextreme", "lognorm"]``, where ``"fisk"`` is
+      scipy's implementation of a three-parameter log-logistic distribution (used by default).
+    * Supported frequencies are daily ("D"), weekly ("W"), and monthly ("MS").
+    * Weekly frequency will only work if the input array has a "standard" (non-cftime) calendar.
+    * If `params` is given as input, it overrides the `cal_start`, `cal_end`, `freq`, `window`, `dist`, and `method`
+      options.
+    * "APP" method only supports two-parameter distributions. Parameter `loc` needs to be fixed to use method `APP`.
+
+    References
+    ----------
+    :cite:cts:`stagge_candidate_2015`
     """
     fitkwargs = fitkwargs or {}
     dist_methods = {
