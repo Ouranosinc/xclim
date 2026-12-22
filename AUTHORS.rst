@@ -54,6 +54,7 @@ Contributors
 * Jens de Bruijn <j.a.debruijn@outlook.com> `@jensdebruijn <https://github.com/jensdebruijn>`_
 * Armin Hofmann `@HofmannGeo <https://github.com/HofmannGeo>`_
 * Eve Larose <eve.larose.r@gmail.com> `@e-larose <https://github.com/e-larose>`_
+* Vadim Lazuk <vadimlazuk5@gmail.com> `@Inf1mum <https://github.com/Inf1mum>`_
 * Kobe Vandelanotte <kobe.ande@gmail.com> `@kobebryant432 <https://github.com/kobebryant432>`_
 * Mark L. Morrissey `@klemmeri <https://github.com/klemmeri>`_
 * Geoff Walmsley `@geoffwalmsley <https://github.com/geoffwalmsley>`_

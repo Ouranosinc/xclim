@@ -596,6 +596,44 @@ class TestStandardizedIndices:
 
     @pytest.mark.slow
     @pytest.mark.parametrize(
+        "freq, window, method, values, diff_tol",
+        [
+            # reference: same numbers as the explicit ("MS", 1, "fisk", "ML") case above
+            ("MS", 1, "ML", [1.4167, 1.5117, 2.0562, -3.09, 0.9422], 2e-2),
+        ],
+    )
+    def test_standardized_precipitation_evapotranspiration_index_default_option(
+        self, freq, window, method, values, diff_tol, open_dataset
+    ):
+        """When `dist` and `fitkwargs` are both unspecified, SPEI uses the log-logistic ("fisk") distribution."""
+        ds = open_dataset("sdba/CanESM2_1950-2100.nc").isel(location=1).sel(time=slice("1950", "2000"))
+        pr = ds.pr
+        # generate water budget
+        with xr.set_options(keep_attrs=True):
+            tasmax = ds.tasmax
+            tas = tasmax - 2.5
+            tasmin = tasmax - 5
+            wb = xcc.water_budget(pr, None, tasmin, tasmax, tas)
+        with pytest.warns(DeprecationWarning, match="SPEI"):
+            spei = xcc.standardized_precipitation_evapotranspiration_index(
+                wb, freq=freq, window=window, method=method, cal_start="1950", cal_end="1980"
+            )
+
+        # Only a few moments before year 2000 are tested
+        spei = spei.isel(time=slice(-11, -1, 2))
+        spei = spei.clip(-3.09, 3.09)
+
+        np.testing.assert_allclose(spei.values, values, rtol=0, atol=diff_tol)
+
+        # The default must be identical to an explicit "fisk" fit, which does not warn
+        spei_fisk = xcc.standardized_precipitation_evapotranspiration_index(
+            wb, freq=freq, window=window, dist="fisk", method=method, cal_start="1950", cal_end="1980"
+        )
+        spei_fisk = spei_fisk.isel(time=slice(-11, -1, 2)).clip(-3.09, 3.09)
+        np.testing.assert_allclose(spei.values, spei_fisk.values, rtol=0, atol=0)
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize(
         "freq, window, dist, method,  values, diff_tol",
         [
             # reference results: Obtained with R package `standaRdized`

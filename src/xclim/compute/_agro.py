@@ -1201,7 +1201,7 @@ def standardized_precipitation_evapotranspiration_index(
     wb: xr.DataArray,
     freq: Freq | None = "MS",
     window: int = 1,
-    dist: Literal["gamma", "fisk", "genextreme", "lognorm"] | rv_continuous = "gamma",
+    dist: Literal["gamma", "fisk", "genextreme", "lognorm"] | rv_continuous | None = None,
     method: Literal["APP", "ML", "PWM"] = "ML",
     fitkwargs: dict | None = None,
     cal_start: DateStr | None = None,
@@ -1230,7 +1230,9 @@ def standardized_precipitation_evapotranspiration_index(
         Default: 1.
     dist : {"gamma", "fisk", "genextreme", "lognorm"} or scipy.stats.rv_continuous
         Name of the univariate distribution, or a callable scipy.stats.rv_continuous (see :py:mod:`scipy.stats`).
-        Default: "gamma".
+        Default: "fisk". If `dist` and `fitkwargs` are both unspecified, a log-logistic ("fisk") distribution is
+        fitted, as defined in Vicente-Serrano et al. (2010) for the water budget. Specify `dist="gamma"` and
+        `fitkwargs={}` to get the previous three-parameter gamma behaviour.
     method : {"APP", "ML", "PWM"}
         Name of the fitting method, such as "ML" (maximum likelihood), "APP" (approximate). The approximate method
         uses a deterministic function that does not involve any optimization, which can be sensitive to noise.
@@ -1263,7 +1265,25 @@ def standardized_precipitation_evapotranspiration_index(
     standardized_precipitation_index : Standardized Precipitation Index.
     xclim.compute.stats.standardized_index : Standardized Index.
     xclim.compute.stats.standardized_index_fit_params : Standardized Index Fit Params.
+
+    Notes
+    -----
+    * If `dist` and `fitkwargs` are both unspecified, a log-logistic ("fisk") distribution is fitted, as defined
+      in Vicente-Serrano et al. (2010) and used by the R `SPEI` package. The water budget can be negative, so
+      unlike for SPI, the default is not a `loc`-constrained distribution.
+    * N-month SPEI is determined by choosing the `window = N` and the appropriate frequency `freq`.
     """
+    # special default if both `dist` and `fitkwargs` are not specified: log-logistic ("fisk")
+    if dist is None and fitkwargs is None:
+        warnings.warn(
+            "The default behaviour of the SPEI indicator has changed in xclim v1.0.3:"
+            'If `dist` and `fitkwargs` are both unspecified, a log-logistic ("fisk") distribution is fitted, as defined '
+            "in Vicente-Serrano et al. (2010) for the water budget. "
+            'To obtain the previous behaviour with the three-parameters gamma distribution, specify `dist="gamma"` and `fitkwargs={}`.',
+            DeprecationWarning,
+        )
+        dist, fitkwargs = "fisk", {}
+    dist = dist or "fisk"
     fitkwargs = fitkwargs or {}
     dist_methods = {
         "fisk": ["ML", "APP"],
