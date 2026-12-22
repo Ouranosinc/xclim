@@ -13,7 +13,7 @@ Changelog
 
     Breaking changes
     ^^^^^^^^^^^^^^^^
-    * N/A
+    * ``xclim.atmos.standardized_precipitation_evapotranspiration_index`` now defaults to the log-logistic ("fisk") distribution defined in Vicente-Serrano et al. (2010). (:issue:`2499`, :pull:`2505`).
 
     Internal changes
     ^^^^^^^^^^^^^^^^
