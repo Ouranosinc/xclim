@@ -846,6 +846,7 @@ def test_parsed_doc():
 
     params = xclim.atmos.standardized_precipitation_evapotranspiration_index.parameters
     assert params["fitkwargs"].kind is InputKind.DICT
+    assert params["dist"].default == "fisk"
 
 
 def test_indicator_docstring():

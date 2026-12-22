@@ -595,6 +595,50 @@ class TestStandardizedIndices:
         np.testing.assert_allclose(spei.values, values, rtol=0, atol=diff_tol)
 
     @pytest.mark.slow
+    def test_standardized_precipitation_evapotranspiration_index_default_option(self, open_dataset):
+        ds = open_dataset("sdba/CanESM2_1950-2100.nc").isel(location=1).sel(time=slice("1950", "2000"))
+        with xr.set_options(keep_attrs=True):
+            tasmax = ds.tasmax
+            tas = tasmax - 2.5
+            tasmin = tasmax - 5
+            wb = xcc.water_budget(ds.pr, None, tasmin, tasmax, tas)
+
+        spei = xcc.standardized_precipitation_evapotranspiration_index(
+            wb,
+            freq="MS",
+            window=1,
+            cal_start="1950",
+            cal_end="1980",
+        ).sel(time=slice("1998", "2000"))
+        assert spei.attrs["scipy_dist"] == "fisk"
+
+        spei = spei.isel(time=slice(-11, -1, 2)).clip(-3.09, 3.09)
+        np.testing.assert_allclose(spei.values, [1.4167, 1.5117, 2.0562, -3.09, 0.9422], rtol=0, atol=2e-2)
+
+    def test_spei_default_avoids_gamma_loc_collapse(self):
+        # Regression test for GH #2499: 3-parameter gamma ML collapsed loc onto the sample minimum
+        # for December 1983 and February 2004 (giving SPEI < -6), whereas default fisk stays regular.
+        rng = np.random.default_rng(42)
+        d = pd.date_range("1981-01-01", "2020-12-31", freq="D")
+        doy = d.day_of_year.values
+        wet = rng.random(len(d)) < 0.35 + 0.15 * np.cos(2 * np.pi * (doy - 15) / 365)
+        pr = np.where(wet, rng.gamma(0.8, 6.0, len(d)), 0.0)
+        pet = np.clip(2.5 + 2.0 * np.sin(2 * np.pi * (doy - 100) / 365) + rng.normal(0, 0.6, len(d)), 0, None)
+        m = pd.DataFrame({"pr": pr, "pet": pet}, index=d).resample("MS").sum()
+        wb = xr.DataArray((m.pr - m.pet).values, coords={"time": m.index}, dims="time", attrs={"units": "mm/month"})
+
+        spei_default = xcc.standardized_precipitation_evapotranspiration_index(wb, freq=None, window=3)
+        spei_fisk = xcc.standardized_precipitation_evapotranspiration_index(wb, freq=None, window=3, dist="fisk")
+
+        assert spei_default.attrs["scipy_dist"] == "fisk"
+        np.testing.assert_allclose(spei_default.values, spei_fisk.values, equal_nan=True)
+        np.testing.assert_allclose(
+            spei_default.sel(time=["1983-12-01", "2004-02-01"]).values,
+            [-1.7786, -1.8418],
+            atol=1e-2,
+        )
+
+    @pytest.mark.slow
     @pytest.mark.parametrize(
         "freq, window, dist, method,  values, diff_tol",
         [
