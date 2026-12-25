@@ -1201,7 +1201,7 @@ last_spring_frost = Temp(
     compute=generic.day_threshold_reached,
     parameters={
         "condition": {"default": "<"},
-        "thresh": {"default": "0°C"},
+        "thresh": {"default": "0 degC"},
         "date": {"name": "before_date", "default": "07-01"},
         "which": "last",
         "constrain": ("<", "<="),
