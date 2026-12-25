@@ -7,6 +7,17 @@ from xclim.compute.helpers import make_hourly_temperature
 K2C = 273.16
 
 
+def test_last_spring_frost_default_threshold(tasmin_series):
+    values = np.full(731, K2C + 1)
+    values[:100] = K2C - 1
+    values[366:466] = K2C - 1
+    tasmin = tasmin_series(values, start="2000-01-01")
+
+    out = atmos.last_spring_frost(tasmin)
+
+    np.testing.assert_array_equal(out.last_spring_frost, [100, 100])
+
+
 class TestLateFrostDays:
     def test_late_frost_days(self, atmosds):
         tasmin = atmosds.tasmin
