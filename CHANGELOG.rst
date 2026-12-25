@@ -2,22 +2,25 @@
 Changelog
 =========
 
-..
-    `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
-    ------------------------------------------------------------
-    Contributors to this version:
+`Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
+------------------------------------------------------------
+Contributors to this version: a2499123744-del (:user:`a2499123744-del`).
 
-    New indicators and features
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    * N/A
+New indicators and features
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* N/A
 
-    Breaking changes
-    ^^^^^^^^^^^^^^^^
-    * N/A
+Breaking changes
+^^^^^^^^^^^^^^^^
+* N/A
 
-    Internal changes
-    ^^^^^^^^^^^^^^^^
-    * N/A
+Bug fixes
+^^^^^^^^^
+* Fix the default threshold of ``atmos.last_spring_frost`` so that calling it without a threshold no longer raises a unit expression error. (:issue:`2506`, :pull:`2507`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* N/A
 
 .. _changes_1.0.2:
 
