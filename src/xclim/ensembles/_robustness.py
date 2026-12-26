@@ -835,7 +835,7 @@ def _signal_to_noise(fut, ref, pool_dim, *, confidence=0.9):
     refy = ref.resample(time="YS").mean()
     futy = fut.resample(time="YS").mean()
     nref = len(refy.time) * len(ref[pool_dim]) if pool_dim in refy.dims else len(refy.time)
-    nfut = len(futy.time) * len(fut[pool_dim]) if pool_dim in refy.dims else len(refy.time)
+    nfut = len(futy.time) * len(fut[pool_dim]) if pool_dim in futy.dims else len(futy.time)
 
     ref_detrended = detrend(refy, dim="time", deg=1)
     fut_detrended = detrend(futy, dim="time", deg=1)

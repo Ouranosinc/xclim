@@ -681,6 +681,24 @@ def test_robustness_fractions(robust_data, test, exp_chng_frac, exp_pos_frac, ex
         np.testing.assert_array_almost_equal(changed, exp_changed)
 
 
+def test_robustness_fractions_signal_to_noise_period_lengths():
+    """The threshold depends on the number of years of each period."""
+
+    def alternating(start, n, mean):
+        # Interannual standard deviation of 1
+        time = xr.date_range(start, periods=n, freq="YS")
+        data = mean + np.where(np.arange(n) % 2, 1.0, -1.0)
+        return xr.DataArray([data], dims=("realization", "time"), coords={"time": time})
+
+    ref = alternating("1981-01-01", 30, 0)
+    # The threshold is about 1.645 * sqrt(1 / 30 + 1 / 10) = 0.6
+    for delta, expected in [(0.5, 0), (0.7, 1)]:
+        fut = alternating("2071-01-01", 10, delta)
+        assert ensembles.robustness_fractions(fut, ref, test="signal-to-noise").changed == expected
+        # The same threshold applies if the periods are swapped
+        assert ensembles.robustness_fractions(ref, fut, test="signal-to-noise").changed == expected
+
+
 def test_robustness_fractions_weighted(robust_data):
     ref, fut = robust_data
     weights = xr.DataArray([1, 0.1, 3.5, 5], coords={"realization": ref.realization})
