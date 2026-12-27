@@ -57,3 +57,4 @@ Contributors
 * Kobe Vandelanotte <kobe.ande@gmail.com> `@kobebryant432 <https://github.com/kobebryant432>`_
 * Mark L. Morrissey `@klemmeri <https://github.com/klemmeri>`_
 * Geoff Walmsley `@geoffwalmsley <https://github.com/geoffwalmsley>`_
+* Jan Rusak `@JRusak <https://github.com/JRusak>`_
