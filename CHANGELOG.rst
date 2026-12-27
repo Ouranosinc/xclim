@@ -2,22 +2,13 @@
 Changelog
 =========
 
-..
-    `Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
-    ------------------------------------------------------------
-    Contributors to this version:
+`Unreleased <https://github.com/Ouranosinc/xclim>`_ (latest)
+------------------------------------------------------------
+Contributors to this version: Jan Rusak (:user:`JRusak`).
 
-    New indicators and features
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    * N/A
-
-    Breaking changes
-    ^^^^^^^^^^^^^^^^
-    * N/A
-
-    Internal changes
-    ^^^^^^^^^^^^^^^^
-    * N/A
+Bug fixes
+^^^^^^^^^
+* The ``signal-to-noise`` significance test of ``xclim.ensembles.robustness_fractions`` now uses the number of years of the future period for the future variance, instead of the number of years of the reference period. (:pull:`2508`).
 
 .. _changes_1.0.2:
 
