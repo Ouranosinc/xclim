@@ -40,7 +40,7 @@ jobs:
         shell: bash -l {0}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           disable-sudo: true
           egress-policy: block
@@ -63,7 +63,7 @@ jobs:
             repo.anaconda.com:443
             sum.golang.org:443
       - name: Start Measurement
-        uses: green-coding-solutions/eco-ci-energy-estimation@782dd4a31bc426a6ae26a7b08d89af454b10ffc0 # v5.2
+        uses: green-coding-solutions/eco-ci-energy-estimation@5d7652c690510d9c8d32e99570981c85251b98a6 # v5.2
         with:
           task: start-measurement
           branch: ${{ github.head_ref || github.ref_name }}
@@ -103,7 +103,7 @@ jobs:
           xclim show_version_info
           python -m pip check || true
       - name: Setup Python Measurement
-        uses: green-coding-solutions/eco-ci-energy-estimation@782dd4a31bc426a6ae26a7b08d89af454b10ffc0 # v5.2
+        uses: green-coding-solutions/eco-ci-energy-estimation@5d7652c690510d9c8d32e99570981c85251b98a6 # v5.2
         with:
           task: get-measurement
           label: 'Environment Setup (Upstream, Python${{ matrix.python-version }})'
@@ -130,13 +130,13 @@ jobs:
           issue-title: "⚠️ Nightly upstream-dev CI failed for Python${{ matrix.python-version }} ⚠️"
           log-path: output-${{ matrix.python-version }}-log.jsonl
       - name: Tests measurement
-        uses: green-coding-solutions/eco-ci-energy-estimation@782dd4a31bc426a6ae26a7b08d89af454b10ffc0 # v5.2
+        uses: green-coding-solutions/eco-ci-energy-estimation@5d7652c690510d9c8d32e99570981c85251b98a6 # v5.2
         with:
           task: get-measurement
           label: 'Testing and Reporting (Upstream, Python${{ matrix.python-version }})'
         continue-on-error: true
       - name: Show Energy Results
-        uses: green-coding-solutions/eco-ci-energy-estimation@782dd4a31bc426a6ae26a7b08d89af454b10ffc0 # v5.2
+        uses: green-coding-solutions/eco-ci-energy-estimation@5d7652c690510d9c8d32e99570981c85251b98a6 # v5.2
         with:
           task: display-results
         continue-on-error: true
